@@ -1,0 +1,1043 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Check,
+  Clock,
+  Dumbbell,
+  Eye,
+  EyeOff,
+  Flame,
+  Plus,
+  Search,
+  Smartphone,
+  Trash2,
+  X,
+} from "lucide-react";
+import { getAnatomicalCoverage } from "@/entities/exercise";
+import {
+  createCustomExerciseOffline,
+  ensureCatalogSeeded,
+  searchExercisesOffline,
+} from "@/entities/exercise/lib/catalog-seed";
+import type { LimbSide } from "@/entities/session";
+import {
+  adjustWallClockTimer,
+  resolveRestTimerDuration,
+  startWallClockTimer,
+  type WallClockRestTimer,
+} from "@/entities/session/lib/rest-timer";
+import {
+  summarizeSessionSets,
+  type SessionSummary,
+} from "@/entities/session/lib/session-summary";
+import {
+  autofillSetDraft,
+  buildPreviousSetHint,
+  findPreviousComparableSet,
+  formatEffortHint,
+  parseSetDraftToKg,
+  type SetDraftInput,
+} from "@/entities/session/lib/set-autofill";
+import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
+import {
+  addExerciseToActiveSessionOffline,
+  completeWorkoutSessionOffline,
+  deleteSetOfflineFirst,
+  getActiveWorkoutSession,
+  getPreviousExerciseWorkingSets,
+  localDb,
+  recordSetOfflineFirst,
+  STARTER_WORKOUT_TEMPLATES,
+  startWorkoutSessionOffline,
+  type LocalExerciseRecord,
+  type LocalSessionExerciseItem,
+  type LocalWorkoutSessionRecord,
+  type LocalWorkoutSetRecord,
+  type StarterTemplateDefinition,
+} from "@/shared/db/local-db";
+import { cn } from "@/shared/lib/cn";
+import { useScreenWakeLock } from "@/shared/lib/mobile-gym";
+import {
+  saveLocalPreferences,
+  useLocalPreferences,
+} from "@/shared/lib/preferences";
+import { formatWeightDisplay } from "@/shared/lib/units";
+import { Button, buttonVariants } from "@/shared/ui/button";
+import { StatusBadge } from "@/shared/ui/status-badge";
+import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
+import { RestTimerDock } from "@/widgets/rest-timer-dock/rest-timer-dock";
+
+interface DraftState extends SetDraftInput {
+  isWarmup: boolean;
+  limbSide: LimbSide;
+}
+
+const EMPTY_DRAFT = (limbSide: LimbSide = "both"): DraftState => ({
+  weightInput: "",
+  repsInput: "",
+  effortInput: "",
+  reachedFailure: false,
+  isWarmup: false,
+  limbSide,
+});
+
+function formatElapsed(startedAtIso: string, nowMs: number): string {
+  const diffSec = Math.max(
+    0,
+    Math.floor((nowMs - new Date(startedAtIso).getTime()) / 1000),
+  );
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+}
+
+export function WorkoutLogger() {
+  const prefs = useLocalPreferences();
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [session, setSession] = useState<LocalWorkoutSessionRecord | null>(null);
+  const [sessionSets, setSessionSets] = useState<LocalWorkoutSetRecord[]>([]);
+  const [previousByExercise, setPreviousByExercise] = useState<
+    Record<string, LocalWorkoutSetRecord[]>
+  >({});
+  const [drafts, setDrafts] = useState<Record<string, DraftState>>({});
+  const [timer, setTimer] = useState<WallClockRestTimer | null>(null);
+  const [summaryResult, setSummaryResult] = useState<{
+    sessionName: string;
+    summary: SessionSummary;
+  } | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Catalog picker modal state
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
+  const [catalogResults, setCatalogResults] = useState<LocalExerciseRecord[]>([]);
+  const [customName, setCustomName] = useState("");
+
+  const wakeLock = useScreenWakeLock(Boolean(session && prefs.keepScreenAwake));
+
+  useEffect(() => {
+    if (!session) {
+      return;
+    }
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [session]);
+
+  const loadPreviousForExercises = async (
+    exercisesList: LocalSessionExerciseItem[],
+    excludeSessionId: string,
+  ) => {
+    const entries = await Promise.all(
+      exercisesList.map(async (item) => {
+        const sets = await getPreviousExerciseWorkingSets(
+          localDb,
+          item.exerciseId,
+          excludeSessionId,
+        );
+        return [item.exerciseId, sets] as const;
+      }),
+    );
+    setPreviousByExercise(Object.fromEntries(entries));
+  };
+
+  useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      try {
+        await ensureCatalogSeeded(localDb);
+        const current = await getActiveWorkoutSession(localDb);
+        if (!active) {
+          return;
+        }
+        if (current) {
+          setSession(current.session);
+          setSessionSets(current.sets);
+          await loadPreviousForExercises(
+            current.session.exercises,
+            current.session.id,
+          );
+        }
+      } catch (err) {
+        if (active) {
+          setErrorMessage(
+            err instanceof Error
+              ? err.message
+              : "No se pudo inicializar la base local IndexedDB.",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pickerOpen) {
+      return;
+    }
+    let active = true;
+    const runSearch = async () => {
+      const results = await searchExercisesOffline(localDb, { query: pickerQuery });
+      if (active) {
+        setCatalogResults(results.slice(0, 30));
+      }
+    };
+    void runSearch();
+    return () => {
+      active = false;
+    };
+  }, [pickerOpen, pickerQuery]);
+
+  const getDraft = (exercise: LocalSessionExerciseItem): DraftState =>
+    drafts[exercise.exerciseId] ??
+    EMPTY_DRAFT(exercise.isUnilateral ? "left" : "both");
+
+  const updateDraft = (
+    exercise: LocalSessionExerciseItem,
+    patch: Partial<DraftState>,
+  ) => {
+    setDrafts((prev) => {
+      const base =
+        prev[exercise.exerciseId] ??
+        EMPTY_DRAFT(exercise.isUnilateral ? "left" : "both");
+      return {
+        ...prev,
+        [exercise.exerciseId]: {
+          ...base,
+          ...patch,
+        },
+      };
+    });
+  };
+
+  const handleStartEmpty = async () => {
+    setSummaryResult(null);
+    setErrorMessage(null);
+    const { session: created } = await startWorkoutSessionOffline(localDb, {
+      name: "Sesión libre",
+      exercises: [],
+    });
+    setSession(created);
+    setSessionSets([]);
+    setPreviousByExercise({});
+    notifyOutboxChanged();
+  };
+
+  const handleStartTemplate = async (template: StarterTemplateDefinition) => {
+    setSummaryResult(null);
+    setErrorMessage(null);
+    await ensureCatalogSeeded(localDb);
+    const allExercises = await localDb.exercises.toArray();
+    const bySlug = new Map(allExercises.map((ex) => [ex.slug, ex]));
+
+    const items: LocalSessionExerciseItem[] = [];
+    for (const def of template.exercises) {
+      const match = bySlug.get(def.slug);
+      if (!match) {
+        continue;
+      }
+      items.push({
+        exerciseId: match.id,
+        slug: match.slug,
+        exerciseName: match.name,
+        equipment: match.equipment,
+        isUnilateral: Boolean(match.isUnilateral),
+        isBodyweight: Boolean(match.isBodyweight),
+        weightIncrementKg: match.weightIncrementKg ?? 2.5,
+        primaryMuscles: match.primaryMuscles,
+        orderIndex: items.length + 1,
+        targetSets: def.targetSets,
+        repMin: def.repMin,
+        repMax: def.repMax,
+        targetRir: def.targetRir,
+        restSeconds: def.restSeconds,
+        firstLimbRestSeconds: def.firstLimbRestSeconds,
+      });
+    }
+
+    const { session: created } = await startWorkoutSessionOffline(localDb, {
+      name: template.name,
+      templateId: template.id,
+      exercises: items,
+    });
+    setSession(created);
+    setSessionSets([]);
+    await loadPreviousForExercises(created.exercises, created.id);
+    notifyOutboxChanged();
+  };
+
+  const handleAddExercise = async (record: LocalExerciseRecord) => {
+    if (!session) {
+      return;
+    }
+    const alreadyExists = session.exercises.some(
+      (item) => item.exerciseId === record.id,
+    );
+    if (alreadyExists) {
+      setPickerOpen(false);
+      return;
+    }
+    const updated = await addExerciseToActiveSessionOffline(localDb, session.id, {
+      exerciseId: record.id,
+      slug: record.slug,
+      exerciseName: record.name,
+      equipment: record.equipment,
+      isUnilateral: Boolean(record.isUnilateral),
+      isBodyweight: Boolean(record.isBodyweight),
+      weightIncrementKg: record.weightIncrementKg ?? 2.5,
+      primaryMuscles: record.primaryMuscles,
+      targetSets: 3,
+      repMin: 8,
+      repMax: 12,
+      targetRir: 2,
+      restSeconds: prefs.defaultRestSeconds,
+      firstLimbRestSeconds: record.isUnilateral
+        ? prefs.defaultUnilateralRestSeconds
+        : null,
+    });
+    if (updated) {
+      setSession(updated);
+      const prevSets = await getPreviousExerciseWorkingSets(
+        localDb,
+        record.id,
+        updated.id,
+      );
+      setPreviousByExercise((prev) => ({ ...prev, [record.id]: prevSets }));
+      notifyOutboxChanged();
+    }
+    setPickerOpen(false);
+    setPickerQuery("");
+  };
+
+  const handleQuickCreateCustom = async () => {
+    const trimmed = customName.trim();
+    if (!trimmed) {
+      return;
+    }
+    const created = await createCustomExerciseOffline(localDb, {
+      name: trimmed,
+      category: "strength",
+      equipment: "other",
+      primaryMuscles: [],
+      jointsInvolved: [],
+    });
+    setCustomName("");
+    await handleAddExercise(created);
+  };
+
+  const handleConfirmSet = async (exercise: LocalSessionExerciseItem) => {
+    if (!session) {
+      return;
+    }
+    const draft = getDraft(exercise);
+    const parsed = parseSetDraftToKg(draft, prefs.weightUnit, prefs.effortScale);
+    const exerciseSets = sessionSets.filter(
+      (s) => s.exerciseId === exercise.exerciseId,
+    );
+    const limbSide: LimbSide = exercise.isUnilateral ? draft.limbSide : "both";
+    const sameTypeAndLimbCount = exerciseSets.filter(
+      (s) => s.isWarmup === draft.isWarmup && s.limbSide === limbSide,
+    ).length;
+    const setNumber = sameTypeAndLimbCount + 1;
+
+    const oppositeLimbCompletedForSet = exercise.isUnilateral
+      ? exerciseSets.some(
+          (s) =>
+            !s.isWarmup &&
+            s.setNumber === setNumber &&
+            s.limbSide === (limbSide === "left" ? "right" : "left"),
+        )
+      : true;
+
+    const { set: saved } = await recordSetOfflineFirst(localDb, {
+      sessionId: session.id,
+      exerciseId: exercise.exerciseId,
+      exerciseOrder: exercise.orderIndex,
+      setNumber,
+      isWarmup: draft.isWarmup,
+      limbSide,
+      weightKg: parsed.weightKg,
+      reps: parsed.reps,
+      effortScale: parsed.effortScale,
+      effortValue: parsed.effortValue,
+      reachedFailure: parsed.reachedFailure,
+    });
+
+    setSessionSets((prev) => [...prev, saved]);
+    notifyOutboxChanged();
+
+    const resolution = resolveRestTimerDuration({
+      isWarmup: draft.isWarmup,
+      isUnilateral: exercise.isUnilateral,
+      limbSide,
+      oppositeLimbCompletedForSet,
+      warmupRestSeconds: prefs.warmupRestSeconds,
+      firstLimbRestSeconds: exercise.firstLimbRestSeconds,
+      defaultUnilateralRestSeconds: prefs.defaultUnilateralRestSeconds,
+      exerciseTargetRestSeconds: exercise.restSeconds,
+      userDefaultRestSeconds: prefs.defaultRestSeconds,
+    });
+    setTimer(
+      startWallClockTimer({
+        durationSeconds: resolution.durationSeconds,
+        reason: resolution.reason,
+        exerciseName: exercise.exerciseName,
+      }),
+    );
+
+    const nextLimb: LimbSide = exercise.isUnilateral
+      ? limbSide === "left"
+        ? "right"
+        : "left"
+      : "both";
+    updateDraft(exercise, {
+      weightInput: "",
+      repsInput: "",
+      effortInput: "",
+      reachedFailure: false,
+      limbSide: nextLimb,
+    });
+  };
+
+  const handleDeleteSet = async (setId: string) => {
+    const removed = await deleteSetOfflineFirst(localDb, setId);
+    if (removed) {
+      setSessionSets((prev) => prev.filter((item) => item.id !== setId));
+      notifyOutboxChanged();
+    }
+  };
+
+  const handleFinishSession = async () => {
+    if (!session) {
+      return;
+    }
+    const summary = summarizeSessionSets(sessionSets);
+    const sessionName = session.templateSnapshotName;
+    await completeWorkoutSessionOffline(localDb, session.id);
+    notifyOutboxChanged();
+    setTimer(null);
+    setSession(null);
+    setSessionSets([]);
+    setSummaryResult({ sessionName, summary });
+  };
+
+  const activeSummary = useMemo(
+    () => summarizeSessionSets(sessionSets),
+    [sessionSets],
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-4" aria-busy="true" aria-label="Cargando sesión local">
+        <div className="h-28 w-full rounded-2xl border border-border bg-surface" />
+        <div className="h-44 w-full rounded-2xl border border-border bg-surface" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-danger/40 bg-danger-subtle p-4 text-sm text-danger"
+        >
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {summaryResult ? (
+        <section
+          data-testid="session-summary-card"
+          className="rounded-2xl border border-positive/40 bg-surface p-5"
+        >
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <StatusBadge tone="positive" symbol="✓" label="Sesión finalizada" />
+            <StatusBadge tone="neutral" label="Guardada en IndexedDB" />
+          </div>
+          <h1 className="text-xl font-semibold text-foreground">
+            Resumen: {summaryResult.sessionName}
+          </h1>
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-subtle p-3">
+              <dt className="text-xs text-muted">Series de trabajo</dt>
+              <dd
+                data-testid="summary-working-sets"
+                className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground"
+              >
+                {summaryResult.summary.workingSetCount}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border bg-subtle p-3">
+              <dt className="text-xs text-muted">Calentamientos excluidos</dt>
+              <dd
+                data-testid="summary-warmup-sets"
+                className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground-secondary"
+              >
+                {summaryResult.summary.warmupSetCount}
+              </dd>
+            </div>
+            <div className="col-span-2 rounded-xl border border-border bg-subtle p-3 sm:col-span-1">
+              <dt className="text-xs text-muted">Volumen de trabajo</dt>
+              <dd
+                data-testid="summary-working-volume"
+                className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground"
+              >
+                {formatWeightDisplay(
+                  summaryResult.summary.workingVolumeKg,
+                  prefs.weightUnit,
+                )}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs leading-relaxed text-foreground-secondary">
+            Las series de calentamiento se muestran en el historial pero se excluyen
+            estrictamente de volumen, PRs y analítica (INV-03).
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button variant="primary" onClick={() => setSummaryResult(null)}>
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              Nueva sesión
+            </Button>
+            <Link
+              href="/app/history"
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              Ver historial
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {!session ? (
+        <section className="flex flex-col gap-5">
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Entrenar sin conexión
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
+              Toda serie se escribe primero en IndexedDB y se encola con UUID v4 en{" "}
+              <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-foreground">
+                syncOutbox
+              </code>
+              .
+            </p>
+            <div className="mt-5">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleStartEmpty}
+                data-testid="start-empty-session-btn"
+                className="w-full sm:w-auto"
+              >
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                Sesión vacía inmediata
+              </Button>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="mb-3 text-base font-semibold text-foreground">
+              Plantillas base (copia independiente, INV-02)
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {STARTER_WORKOUT_TEMPLATES.map((template) => (
+                <article
+                  key={template.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4"
+                >
+                  <div>
+                    <h3 className="text-base font-semibold text-foreground">
+                      {template.name}
+                    </h3>
+                    <p className="mt-1 text-sm text-foreground-secondary">
+                      {template.subtitle}
+                    </p>
+                    <p className="mt-2 font-mono text-xs text-muted">
+                      {template.exercises.length} ejercicios
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void handleStartTemplate(template)}
+                    data-testid={`start-template-${template.id}`}
+                    className="w-full"
+                  >
+                    <Dumbbell aria-hidden="true" className="h-4 w-4" />
+                    Iniciar {template.name}
+                  </Button>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="flex flex-col gap-4">
+          <header className="rounded-2xl border border-border bg-surface p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
+                  {session.templateSnapshotName}
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground-secondary">
+                  <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                    <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                    {formatElapsed(session.startedAt, nowMs)}
+                  </span>
+                  <StatusBadge
+                    tone="accent"
+                    symbol={`${activeSummary.workingSetCount}`}
+                    label="Trabajo"
+                  />
+                  {wakeLock.isSupported && prefs.keepScreenAwake ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-subtle px-2 py-0.5 text-xs text-foreground-secondary">
+                      <Smartphone aria-hidden="true" className="h-3 w-3" />
+                      {wakeLock.isActive ? "Pantalla activa" : "Wake Lock listo"}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => setPickerOpen(true)}
+                  data-testid="open-exercise-picker-btn"
+                >
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  Añadir ejercicio
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => void handleFinishSession()}
+                  data-testid="finish-session-btn"
+                >
+                  <Check aria-hidden="true" className="h-4 w-4" />
+                  Finalizar sesión
+                </Button>
+              </div>
+            </div>
+          </header>
+
+          {session.exercises.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-8 text-center">
+              <p className="text-base font-semibold text-foreground">
+                Aún no hay ejercicios en esta sesión
+              </p>
+              <p className="mt-1 text-sm text-foreground-secondary">
+                Abre el catálogo offline para añadir ejercicios o crear uno personalizado.
+              </p>
+              <div className="mt-4">
+                <Button variant="primary" onClick={() => setPickerOpen(true)}>
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  Añadir primer ejercicio
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {session.exercises.map((exercise) => {
+                const draft = getDraft(exercise);
+                const logged = sessionSets.filter(
+                  (s) => s.exerciseId === exercise.exerciseId,
+                );
+                const previousWorking =
+                  previousByExercise[exercise.exerciseId] ?? [];
+
+                const activeLimb: LimbSide = exercise.isUnilateral
+                  ? draft.limbSide
+                  : "both";
+                const nextSetNumber =
+                  logged.filter(
+                    (s) => s.isWarmup === draft.isWarmup && s.limbSide === activeLimb,
+                  ).length + 1;
+
+                const previousMatch = draft.isWarmup
+                  ? null
+                  : findPreviousComparableSet(
+                      previousWorking,
+                      nextSetNumber,
+                      activeLimb,
+                    );
+                const hint = buildPreviousSetHint(previousMatch, prefs.weightUnit);
+
+                return (
+                  <article
+                    key={exercise.exerciseId}
+                    data-testid={`exercise-card-${exercise.slug}`}
+                    className="rounded-2xl border border-border bg-surface p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="text-base font-semibold text-foreground">
+                          {exercise.exerciseName}
+                        </h2>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                          <span className="capitalize">{exercise.equipment}</span>
+                          {exercise.isUnilateral ? (
+                            <StatusBadge tone="accent" label="Unilateral L/R" />
+                          ) : null}
+                          <span>
+                            · Descanso {exercise.restSeconds ?? prefs.defaultRestSeconds}s
+                          </span>
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={
+                          prefs.hidePreviousRepsEffort
+                            ? "Mostrar reps y esfuerzo previos"
+                            : "Ocultar reps y esfuerzo previos"
+                        }
+                        aria-pressed={prefs.hidePreviousRepsEffort}
+                        onClick={() =>
+                          saveLocalPreferences({
+                            hidePreviousRepsEffort: !prefs.hidePreviousRepsEffort,
+                          })
+                        }
+                      >
+                        {prefs.hidePreviousRepsEffort ? (
+                          <EyeOff aria-hidden="true" className="h-4 w-4" />
+                        ) : (
+                          <Eye aria-hidden="true" className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+
+                    {logged.length > 0 ? (
+                      <ul className="mt-3 space-y-2" aria-label={`Series registradas de ${exercise.exerciseName}`}>
+                        {logged.map((item) => (
+                          <li
+                            key={item.id}
+                            className={cn(
+                              "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm",
+                              item.isWarmup
+                                ? "border-warning/30 bg-warning-subtle/40"
+                                : "border-border bg-subtle",
+                            )}
+                          >
+                            <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono tabular-nums">
+                              <span
+                                className={cn(
+                                  "inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 text-xs font-bold",
+                                  item.isWarmup
+                                    ? "bg-warning-subtle text-warning"
+                                    : "bg-surface text-foreground",
+                                )}
+                              >
+                                {item.isWarmup ? "C" : item.setNumber}
+                              </span>
+                              {item.limbSide !== "both" ? (
+                                <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold uppercase text-accent">
+                                  {item.limbSide === "left" ? "L" : "R"}
+                                </span>
+                              ) : null}
+                              <span className="font-semibold text-foreground">
+                                {formatWeightDisplay(item.weightKg, prefs.weightUnit)}
+                              </span>
+                              <span className="text-foreground-secondary">×</span>
+                              <span className="font-semibold text-foreground">
+                                {item.reps !== null ? `${item.reps}` : "—"}
+                              </span>
+                              <span className="text-xs text-muted">
+                                {item.reachedFailure
+                                  ? "@ F"
+                                  : item.effortValue !== null
+                                    ? `@ ${item.effortValue} ${(item.effortScale ?? prefs.effortScale).toUpperCase()}`
+                                    : "@ —"}
+                              </span>
+                            </div>
+
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Eliminar serie"
+                              onClick={() => void handleDeleteSet(item.id)}
+                            >
+                              <Trash2 aria-hidden="true" className="h-4 w-4 text-foreground-secondary" />
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+
+                    <div className="mt-4 rounded-xl border border-border-strong/60 bg-subtle p-3">
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="default"
+                            data-testid={`toggle-warmup-btn-${exercise.slug}`}
+                            aria-pressed={draft.isWarmup}
+                            onClick={() =>
+                              updateDraft(exercise, { isWarmup: !draft.isWarmup })
+                            }
+                            className={cn(
+                              "px-3 text-xs",
+                              draft.isWarmup &&
+                                "border-warning bg-warning-subtle text-warning",
+                            )}
+                          >
+                            <Flame aria-hidden="true" className="h-3.5 w-3.5" />
+                            {draft.isWarmup ? "Calentamiento" : "Trabajo"}
+                          </Button>
+
+                          {exercise.isUnilateral ? (
+                            <div
+                              role="group"
+                              aria-label="Lado unilateral"
+                              className="flex items-center gap-1"
+                            >
+                              <Button
+                                variant={draft.limbSide === "left" ? "primary" : "secondary"}
+                                size="default"
+                                aria-pressed={draft.limbSide === "left"}
+                                onClick={() =>
+                                  updateDraft(exercise, { limbSide: "left" })
+                                }
+                                className="px-3 text-xs"
+                              >
+                                Izq (L)
+                              </Button>
+                              <Button
+                                variant={draft.limbSide === "right" ? "primary" : "secondary"}
+                                size="default"
+                                aria-pressed={draft.limbSide === "right"}
+                                onClick={() =>
+                                  updateDraft(exercise, { limbSide: "right" })
+                                }
+                                className="px-3 text-xs"
+                              >
+                                Der (R)
+                              </Button>
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {hint ? (
+                          <span className="font-mono text-xs tabular-nums text-muted">
+                            Prev: {hint.displayWeight ?? "—"} {prefs.weightUnit} ×{" "}
+                            {prefs.hidePreviousRepsEffort ? "••" : (hint.reps ?? "—")} @{" "}
+                            {formatEffortHint(
+                              hint,
+                              prefs.effortScale,
+                              prefs.hidePreviousRepsEffort,
+                            )}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto]">
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          data-testid={`autofill-set-btn-${exercise.slug}`}
+                          onClick={() =>
+                            updateDraft(exercise, autofillSetDraft(draft, hint))
+                          }
+                          aria-label={`Autorrellenar serie ${draft.isWarmup ? "de calentamiento" : nextSetNumber} desde previo`}
+                          className="font-mono text-sm font-bold"
+                        >
+                          {draft.isWarmup ? "C" : nextSetNumber}
+                        </Button>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[11px] font-medium text-foreground-secondary">
+                            Peso ({prefs.weightUnit})
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            data-testid={`weight-input-${exercise.slug}`}
+                            value={draft.weightInput}
+                            placeholder={hint?.displayWeight ?? "0"}
+                            onChange={(e) =>
+                              updateDraft(exercise, { weightInput: e.target.value })
+                            }
+                            className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[11px] font-medium text-foreground-secondary">
+                            Reps
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            data-testid={`reps-input-${exercise.slug}`}
+                            value={draft.repsInput}
+                            placeholder={
+                              prefs.hidePreviousRepsEffort
+                                ? "••"
+                                : hint?.reps !== null && hint?.reps !== undefined
+                                  ? hint.reps.toString()
+                                  : "—"
+                            }
+                            onChange={(e) =>
+                              updateDraft(exercise, { repsInput: e.target.value })
+                            }
+                            className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                          />
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[11px] font-medium text-foreground-secondary">
+                            {prefs.effortScale.toUpperCase()} (0-10/F)
+                          </span>
+                          <input
+                            type="text"
+                            data-testid={`effort-input-${exercise.slug}`}
+                            value={draft.effortInput}
+                            placeholder={formatEffortHint(
+                              hint,
+                              prefs.effortScale,
+                              prefs.hidePreviousRepsEffort,
+                            )}
+                            onChange={(e) =>
+                              updateDraft(exercise, { effortInput: e.target.value })
+                            }
+                            className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                          />
+                        </label>
+
+                        <div className="col-span-2 flex items-end sm:col-span-1">
+                          <Button
+                            variant="primary"
+                            data-testid={`confirm-set-btn-${exercise.slug}`}
+                            onClick={() => void handleConfirmSet(exercise)}
+                            aria-label={`Confirmar serie de ${exercise.exerciseName}`}
+                            className="w-full sm:w-auto"
+                          >
+                            <Check aria-hidden="true" className="h-4 w-4" />
+                            <span>Guardar</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {pickerOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Añadir ejercicio del catálogo offline"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/85 p-3 sm:items-center"
+        >
+          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong bg-surface p-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <h2 className="text-base font-semibold text-foreground">
+                Catálogo offline ({catalogResults.length})
+              </h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Cerrar selector de ejercicios"
+                onClick={() => setPickerOpen(false)}
+              >
+                <X aria-hidden="true" className="h-5 w-5" />
+              </Button>
+            </div>
+
+            <label className="relative mb-3 block">
+              <span className="sr-only">Buscar ejercicio</span>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3.5 left-3 h-4 w-4 text-muted"
+              />
+              <input
+                type="search"
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="Buscar por nombre, músculo o equipo..."
+                className="min-h-11 w-full rounded-xl border border-border-strong bg-subtle pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
+              />
+            </label>
+
+            <ul className="flex-1 space-y-2 overflow-y-auto pr-1">
+              {catalogResults.map((ex) => {
+                const coverage = getAnatomicalCoverage(ex);
+                return (
+                  <li key={ex.id}>
+                    <button
+                      type="button"
+                      onClick={() => void handleAddExercise(ex)}
+                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-subtle px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {ex.name}
+                        </p>
+                        <p className="truncate text-xs capitalize text-muted">
+                          {ex.equipment} · {ex.primaryMuscles.join(", ") || "sin músculo"}
+                        </p>
+                      </div>
+                      {coverage === "coverage_unknown" ? (
+                        <StatusBadge tone="neutral" label="Sin datos anatómicos" />
+                      ) : (
+                        <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-accent" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-3 border-t border-border pt-3">
+              <p className="mb-2 text-xs font-medium text-foreground-secondary">
+                Crear ejercicio personalizado offline
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder="Ej. Sentadilla Zercher"
+                  className="min-h-11 flex-1 rounded-xl border border-border-strong bg-subtle px-3 text-sm text-foreground placeholder:text-muted"
+                />
+                <Button variant="secondary" onClick={() => void handleQuickCreateCustom()}>
+                  Crear
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+        {HEALTH_DISCLAIMER}
+      </footer>
+
+      <RestTimerDock
+        timer={timer}
+        soundEnabled={prefs.restTimerSoundEnabled}
+        onAdjust={(delta) =>
+          setTimer((prev) => (prev ? adjustWallClockTimer(prev, delta) : null))
+        }
+        onSkip={() => setTimer(null)}
+        onToggleSound={() =>
+          saveLocalPreferences({
+            restTimerSoundEnabled: !prefs.restTimerSoundEnabled,
+          })
+        }
+      />
+    </div>
+  );
+}

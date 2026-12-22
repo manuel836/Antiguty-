@@ -1,13 +1,27 @@
+import fs from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+const SYSTEM_CHROME = "/usr/bin/google-chrome";
+const resolvedExecutable =
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
+  (fs.existsSync(SYSTEM_CHROME) ? SYSTEM_CHROME : undefined);
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: true,
+  fullyParallel: false,
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:3000",
     trace: "on-first-retry",
+    launchOptions: resolvedExecutable
+      ? {
+          executablePath: resolvedExecutable,
+          args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        }
+      : {
+          args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        },
   },
   projects: [
     {
@@ -28,7 +42,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm run start",
     url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

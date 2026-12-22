@@ -8,7 +8,18 @@ const gitHead = spawnSync("git", ["rev-parse", "HEAD"], {
 const revision =
   gitHead.status === 0 && gitHead.stdout.trim().length > 0
     ? gitHead.stdout.trim()
-    : "phase-0-init";
+    : "slice-1-init";
+
+const PRECACHE_ROUTES = [
+  "/",
+  "/design",
+  "/~offline",
+  "/app",
+  "/app/workout",
+  "/app/exercises",
+  "/app/history",
+  "/app/settings",
+];
 
 export const {
   dynamic,
@@ -17,7 +28,10 @@ export const {
   generateStaticParams,
   GET,
 } = createSerwistRoute({
-  additionalPrecacheEntries: [{ url: "/~offline", revision }],
+  additionalPrecacheEntries: PRECACHE_ROUTES.map((url) => ({
+    url,
+    revision,
+  })),
   swSrc: "src/app/sw.ts",
   useNativeEsbuild: true,
 });

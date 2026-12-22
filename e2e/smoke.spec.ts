@@ -1,12 +1,29 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-for (const route of ["/", "/design"]) {
+const ROUTES = [
+  "/",
+  "/design",
+  "/app",
+  "/app/workout",
+  "/app/exercises",
+  "/app/history",
+  "/app/settings",
+];
+
+for (const route of ROUTES) {
   test(`smoke and WCAG 2.2 AA audit on ${route}`, async ({ page }) => {
     const consoleErrors: string[] = [];
+    const failed5xx: string[] = [];
+
     page.on("console", (msg) => {
       if (msg.type() === "error") {
         consoleErrors.push(msg.text());
+      }
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        failed5xx.push(`${res.status()} ${res.url()}`);
       }
     });
 
@@ -18,7 +35,7 @@ for (const route of ["/", "/design"]) {
     );
     expect(overflow).toBe(false);
 
-    const interactiveElements = page.locator("button, a[class*='min-h-11']");
+    const interactiveElements = page.locator("button:visible, a[class*='min-h-11']:visible");
     const count = await interactiveElements.count();
     for (let i = 0; i < count; i += 1) {
       const box = await interactiveElements.nth(i).boundingBox();
@@ -36,6 +53,7 @@ for (const route of ["/", "/design"]) {
       (violation) => violation.impact === "critical" || violation.impact === "serious",
     );
     expect(blockingViolations).toEqual([]);
+    expect(failed5xx).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
 }

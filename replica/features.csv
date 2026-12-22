@@ -1,0 +1,28 @@
+feature,area,priority,original,clone,notes
+Offline-first active workout set logging in IndexedDB + Outbox,workout,must,yes,yes,Slice 1 complete (INV-01 atomic Dexie + syncOutbox)
+Non-destructive previous-set autofill on set number tap,workout,must,yes,yes,Slice 1 complete (AC-01.1)
+Warmup vs working set strict exclusion,workout,must,yes,yes,Slice 1 complete (AC-01.2 INV-03)
+Unilateral left/right independent set logging,workout,must,yes,yes,Slice 1 complete (INV-07)
+5-priority drift-free wall-clock rest timer with +-15s and skip,workout,must,yes,yes,Slice 1 complete (wall-clock targetEndTimestamp)
+Screen Wake Lock & iOS-safe default-off timer audio,workout,must,yes,yes,Slice 1 complete (no premature AudioContext)
+Offline public-domain exercise catalog search & custom exercises,exercises,must,yes,yes,Slice 1 complete (free-exercise-db JSON only no images)
+Unit display toggle kg/lb without mutating stored kg,settings,must,yes,yes,Slice 1 complete (INV-04)
+e1RM calculation (Epley/Brzycki/Lander with RIR and 12 effective rep cap),analytics,must,yes,no,Slice 2 (INV-05)
+Sequential Net Progression scoring with L/R independence,analytics,must,yes,no,Slice 2 (UC-02)
+Offline Double Progression suggestions,analytics,must,yes,no,Slice 2 (AC-02.2)
+Weighted 2D SVG muscle analytics (1.0/0.5 + deduplicated weekly frequency),muscles,should,yes,no,Slice 3 (UC-03)
+Training limitations (avoid/caution) non-blocking warnings & Smart Swap,limitations,must,yes,no,Slice 3 (UC-04 INV-06)
+PostgreSQL + Supabase Auth + RLS + real syncOutbox reconciliation,backend,must,yes,no,Slice 4
+Periodized program builder (Program/Mesocycle/Microcycle/Day) immutable clone,programs,should,yes,no,Slice 4 (INV-02)
+Strong/Hevy CSV importer normalized to kg,data,should,yes,no,Slice 5 (UC-05)
+Complete JSON/CSV user data export,data,should,yes,no,Slice 5
+Public SSR SEO calculators (1RM plates weekly volume),seo,should,yes,no,Slice 5
+Optional coaching dashboard with client check-ins,coaching,could,yes,no,Fase 2
+Optional nutrition macros & bodyweight trendline,nutrition,could,yes,no,Fase 2
+Native Apple Watch / Wear OS companion app,wearables,could,yes,skip,Out of scope for Fase 1 web PWA
+Public social feed and video sharing,social,could,yes,skip,Out of scope for Fase 1
+Native barcode nutrition scanner,nutrition,could,yes,skip,Out of scope for Fase 1
+Voice/video chat with telestration,coaching,could,yes,skip,Out of scope for Fase 1
+Cloud LLM conversational coach requiring paid API keys,ai,could,yes,skip,Out of scope for Fase 1
+Full offline-first web PWA logger for self-coached athletes (not coach-only web),differentiator,must,no,yes,Core positioning advantage
+Unpaywalled core progression analytics and history ownership,differentiator,must,no,yes,No mandatory recurring subscription for core charts

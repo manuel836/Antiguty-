@@ -73,33 +73,39 @@ export default function HomePage() {
         <section className="rounded-2xl border border-border bg-surface p-6">
           <div className="mb-4 flex flex-wrap gap-2">
             <StatusBadge tone="positive" symbol="49/49" label="WCAG 2.2 AA" />
-            <StatusBadge tone="accent" label="Next.js 16 + Serwist" />
-            <StatusBadge tone="offline" label="Offline-First Ready" />
+            <StatusBadge tone="accent" label="Slice 1 · Registro Offline" />
+            <StatusBadge tone="offline" label="IndexedDB + Serwist" />
           </div>
 
           <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Base de ingeniería lista para construir el Slice 1
+            Entrena con una mano, incluso sin señal
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-foreground-secondary">
-            {APP_TAGLINE} Esta pantalla confirma el App Shell móvil en modo oscuro de
-            bajo deslumbramiento, tokens semánticos OKLCH y contratos compartidos listos
-            para iniciar el registro activo de series.
+            {APP_TAGLINE} Registra series localmente en IndexedDB con autorrelleno no
+            destructivo, soporte unilateral L/R y temporizador en cascada sin deriva.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link
-              href="/design"
+              href="/app/workout"
               className={buttonVariants({ variant: "primary", size: "lg" })}
             >
-              <Palette aria-hidden="true" className="h-4 w-4" />
-              Inspeccionar tokens y componentes (/design)
+              <Activity aria-hidden="true" className="h-4 w-4" />
+              Iniciar entrenamiento (/app/workout)
             </Link>
             <Link
-              href="/~offline"
+              href="/app"
               className={buttonVariants({ variant: "secondary", size: "lg" })}
             >
               <Database aria-hidden="true" className="h-4 w-4" />
-              Ver respaldo offline
+              Abrir panel atleta
+            </Link>
+            <Link
+              href="/design"
+              className={buttonVariants({ variant: "subtle", size: "lg" })}
+            >
+              <Palette aria-hidden="true" className="h-4 w-4" />
+              Sistema UI
             </Link>
           </div>
         </section>

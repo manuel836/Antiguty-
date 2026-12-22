@@ -1,0 +1,158 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { BookOpen, Database, Dumbbell, History, Settings } from "lucide-react";
+import { ensureCatalogSeeded } from "@/entities/exercise/lib/catalog-seed";
+import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
+import {
+  getActiveWorkoutSession,
+  getOutboxPendingCount,
+  listCompletedSessionsOffline,
+  localDb,
+} from "@/shared/db/local-db";
+import { buttonVariants } from "@/shared/ui/button";
+import { StatusBadge } from "@/shared/ui/status-badge";
+
+export default function AppOverviewPage() {
+  const [loading, setLoading] = useState(true);
+  const [activeSessionName, setActiveSessionName] = useState<string | null>(null);
+  const [completedCount, setCompletedCount] = useState(0);
+  const [catalogCount, setCatalogCount] = useState(0);
+  const [outboxCount, setOutboxCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const loadStats = async () => {
+      try {
+        const seeded = await ensureCatalogSeeded(localDb);
+        const [activeSession, completed, outbox] = await Promise.all([
+          getActiveWorkoutSession(localDb),
+          listCompletedSessionsOffline(localDb),
+          getOutboxPendingCount(localDb),
+        ]);
+        if (!active) {
+          return;
+        }
+        setCatalogCount(seeded);
+        setActiveSessionName(activeSession?.session.templateSnapshotName ?? null);
+        setCompletedCount(completed.length);
+        setOutboxCount(outbox);
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+    void loadStats();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="space-y-4" aria-busy="true" aria-label="Cargando panel local">
+        <div className="h-36 w-full rounded-2xl border border-border bg-surface" />
+        <div className="h-28 w-full rounded-2xl border border-border bg-surface" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="mb-3 flex flex-wrap gap-2">
+          <StatusBadge
+            tone={activeSessionName ? "warning" : "positive"}
+            label={activeSessionName ? "Sesión en curso" : "Listo para entrenar"}
+          />
+          <StatusBadge
+            tone={outboxCount > 0 ? "warning" : "neutral"}
+            symbol={`${outboxCount}`}
+            label="En syncOutbox"
+          />
+        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          {activeSessionName
+            ? `Reanudar: ${activeSessionName}`
+            : "Panel local offline-first"}
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
+          Todo el estado reside en IndexedDB en este dispositivo. La sincronización en la
+          nube con Supabase RLS se activará en el Slice 4 sin perder compatibilidad con
+          los UUID ya encolados.
+        </p>
+        <div className="mt-5">
+          <Link
+            href="/app/workout"
+            className={buttonVariants({ variant: "primary", size: "lg" })}
+          >
+            <Dumbbell aria-hidden="true" className="h-4 w-4" />
+            {activeSessionName ? "Continuar sesión activa" : "Iniciar entrenamiento"}
+          </Link>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-xs text-muted">Sesiones completadas</p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+            {completedCount}
+          </p>
+          <Link
+            href="/app/history"
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+          >
+            <History aria-hidden="true" className="h-4 w-4" />
+            Ver historial
+          </Link>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-xs text-muted">Ejercicios en catálogo</p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+            {catalogCount}
+          </p>
+          <Link
+            href="/app/exercises"
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+          >
+            <BookOpen aria-hidden="true" className="h-4 w-4" />
+            Explorar catálogo
+          </Link>
+        </article>
+
+        <article className="rounded-2xl border border-border bg-surface p-4">
+          <p className="text-xs text-muted">Mutaciones locales en cola</p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
+            {outboxCount}
+          </p>
+          <Link
+            href="/app/settings"
+            className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+          >
+            <Settings aria-hidden="true" className="h-4 w-4" />
+            Preferencias
+          </Link>
+        </article>
+      </section>
+
+      <div className="rounded-2xl border border-border bg-surface p-4 text-sm text-foreground-secondary">
+        <div className="flex items-start gap-3">
+          <Database aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+          <p>
+            Próximos cortes planificados: <strong>Slice 2</strong> (e1RM con RIR,{" "}
+            <em>Net Progression</em> y gráficos Recharts), <strong>Slice 3</strong> (mapa
+            muscular 2D y lesiones/Smart Swap), <strong>Slice 4</strong> (Supabase RLS y
+            programas) y <strong>Slice 5</strong> (importador CSV y calculadoras SEO).
+          </p>
+        </div>
+      </div>
+
+      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+        {HEALTH_DISCLAIMER}
+      </footer>
+    </div>
+  );
+}
