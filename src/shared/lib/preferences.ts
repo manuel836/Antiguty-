@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
+import type { E1rmFormula } from "@/entities/analytics";
 import type { EffortScale } from "@/entities/session";
 import type { WeightUnit } from "@/shared/lib/units";
 
 export interface LocalUserPreferences {
   weightUnit: WeightUnit;
   effortScale: EffortScale;
+  e1rmFormula: E1rmFormula;
   defaultRestSeconds: number;
   warmupRestSeconds: number | null;
   defaultUnilateralRestSeconds: number;
@@ -16,6 +18,7 @@ export interface LocalUserPreferences {
 export const DEFAULT_LOCAL_PREFERENCES: LocalUserPreferences = {
   weightUnit: "kg",
   effortScale: "rir",
+  e1rmFormula: "conservative_mean",
   defaultRestSeconds: 180,
   warmupRestSeconds: 60,
   defaultUnilateralRestSeconds: 180,
@@ -23,6 +26,13 @@ export const DEFAULT_LOCAL_PREFERENCES: LocalUserPreferences = {
   restTimerSoundEnabled: false,
   keepScreenAwake: true,
 };
+
+const VALID_E1RM_FORMULAS: readonly E1rmFormula[] = [
+  "conservative_mean",
+  "epley",
+  "brzycki",
+  "lander",
+];
 
 const STORAGE_KEY = "ironledger.preferences.v1";
 const PREFS_EVENT = "ironledger:preferences-changed";
@@ -45,9 +55,14 @@ export function loadLocalPreferences(): LocalUserPreferences {
       return cachedSnapshot;
     }
     const parsed = JSON.parse(raw) as Partial<LocalUserPreferences>;
+    const e1rmFormula: E1rmFormula =
+      parsed.e1rmFormula && VALID_E1RM_FORMULAS.includes(parsed.e1rmFormula)
+        ? parsed.e1rmFormula
+        : DEFAULT_LOCAL_PREFERENCES.e1rmFormula;
     cachedSnapshot = {
       weightUnit: parsed.weightUnit === "lb" ? "lb" : "kg",
       effortScale: parsed.effortScale === "rpe" ? "rpe" : "rir",
+      e1rmFormula,
       defaultRestSeconds:
         typeof parsed.defaultRestSeconds === "number" &&
         parsed.defaultRestSeconds >= 15 &&

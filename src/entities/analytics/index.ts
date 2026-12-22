@@ -8,6 +8,13 @@ export const SECONDARY_MUSCLE_CREDIT = 0.5;
 
 export type E1rmFormula = "conservative_mean" | "epley" | "brzycki" | "lander";
 
+export const E1RM_FORMULA_LABELS: Record<E1rmFormula, string> = {
+  conservative_mean: "Media conservadora",
+  epley: "Epley",
+  brzycki: "Brzycki",
+  lander: "Lander",
+};
+
 export interface NetProgressionBreakdown {
   score: number;
   improvements: number;

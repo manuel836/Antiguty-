@@ -7,9 +7,9 @@ Unilateral left/right independent set logging,workout,must,yes,yes,Slice 1 compl
 Screen Wake Lock & iOS-safe default-off timer audio,workout,must,yes,yes,Slice 1 complete (no premature AudioContext)
 Offline public-domain exercise catalog search & custom exercises,exercises,must,yes,yes,Slice 1 complete (free-exercise-db JSON only no images)
 Unit display toggle kg/lb without mutating stored kg,settings,must,yes,yes,Slice 1 complete (INV-04)
-e1RM calculation (Epley/Brzycki/Lander with RIR and 12 effective rep cap),analytics,must,yes,no,Slice 2 (INV-05)
-Sequential Net Progression scoring with L/R independence,analytics,must,yes,no,Slice 2 (UC-02)
-Offline Double Progression suggestions,analytics,must,yes,no,Slice 2 (AC-02.2)
+e1RM calculation (Epley/Brzycki/Lander with RIR and 12 effective rep cap),analytics,must,yes,yes,Slice 2 complete (INV-05)
+Sequential Net Progression scoring with L/R independence,analytics,must,yes,yes,Slice 2 complete (UC-02)
+Offline Double Progression suggestions,analytics,must,yes,yes,Slice 2 complete (AC-02.2)
 Weighted 2D SVG muscle analytics (1.0/0.5 + deduplicated weekly frequency),muscles,should,yes,no,Slice 3 (UC-03)
 Training limitations (avoid/caution) non-blocking warnings & Smart Swap,limitations,must,yes,no,Slice 3 (UC-04 INV-06)
 PostgreSQL + Supabase Auth + RLS + real syncOutbox reconciliation,backend,must,yes,no,Slice 4

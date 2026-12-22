@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { E1RM_FORMULA_LABELS, type E1rmFormula } from "@/entities/analytics";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import { unlockRestAudioFromGesture } from "@/shared/lib/mobile-gym";
 import {
@@ -10,6 +11,13 @@ import {
 } from "@/shared/lib/preferences";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
+
+const E1RM_FORMULAS: E1rmFormula[] = [
+  "conservative_mean",
+  "epley",
+  "brzycki",
+  "lander",
+];
 
 export default function SettingsPage() {
   const prefs = useLocalPreferences();
@@ -83,6 +91,28 @@ export default function SettingsPage() {
             >
               RPE
             </Button>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Fórmula fija de e1RM</h2>
+            <p className="text-xs text-muted">
+              Aplica tope estricto en 12 reps efectivas (INV-05).
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Fórmula de e1RM">
+            {E1RM_FORMULAS.map((formula) => (
+              <Button
+                key={formula}
+                variant={prefs.e1rmFormula === formula ? "primary" : "secondary"}
+                aria-pressed={prefs.e1rmFormula === formula}
+                onClick={() => update({ e1rmFormula: formula })}
+                className="px-3 text-xs"
+              >
+                {E1RM_FORMULA_LABELS[formula]}
+              </Button>
+            ))}
           </div>
         </div>
 

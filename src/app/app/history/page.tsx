@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Dumbbell } from "lucide-react";
+import { ChevronDown, ChevronUp, Dumbbell, LineChart } from "lucide-react";
+import { E1RM_FORMULA_LABELS } from "@/entities/analytics";
+import { calculateSetE1rm } from "@/entities/analytics/lib/e1rm";
+import { calculateExerciseNetProgression } from "@/entities/analytics/lib/net-progression";
 import { summarizeSessionSets } from "@/entities/session/lib/session-summary";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import {
@@ -13,7 +16,7 @@ import {
 } from "@/shared/db/local-db";
 import { useLocalPreferences } from "@/shared/lib/preferences";
 import { formatWeightDisplay } from "@/shared/lib/units";
-import { buttonVariants } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
 interface HistoryEntry {
@@ -21,10 +24,25 @@ interface HistoryEntry {
   sets: LocalWorkoutSetRecord[];
 }
 
+function formatProgressionBadge(score: number): {
+  tone: "positive" | "danger" | "neutral";
+  symbol: string;
+  icon: "auto" | "down";
+} {
+  if (score > 0) {
+    return { tone: "positive", symbol: `+${score} ▲`, icon: "auto" };
+  }
+  if (score < 0) {
+    return { tone: "danger", symbol: `${score} ▼`, icon: "down" };
+  }
+  return { tone: "neutral", symbol: "0 =", icon: "auto" };
+}
+
 export default function HistoryPage() {
   const prefs = useLocalPreferences();
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -47,16 +65,48 @@ export default function HistoryPage() {
     };
   }, []);
 
+  const findPreviousSetsForExercise = (
+    currentIndex: number,
+    exerciseId: string,
+  ): LocalWorkoutSetRecord[] => {
+    // Entries are sorted newest -> oldest, so older sessions start at currentIndex + 1.
+    for (let i = currentIndex + 1; i < entries.length; i += 1) {
+      const older = entries[i];
+      if (!older) {
+        continue;
+      }
+      const match = older.sets.filter(
+        (s) => !s.isWarmup && s.exerciseId === exerciseId,
+      );
+      if (match.length > 0) {
+        return match;
+      }
+    }
+    return [];
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <section className="rounded-2xl border border-border bg-surface p-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Historial inmutable
-        </h1>
-        <p className="mt-1 text-sm text-foreground-secondary">
-          Cada sesión completada conserva su instantánea y series ejecutadas en kg
-          (INV-02, INV-04). El volumen excluye calentamientos (INV-03).
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Historial inmutable
+            </h1>
+            <p className="mt-1 text-sm text-foreground-secondary">
+              Cada sesión conserva su instantánea en kg (INV-02, INV-04). El volumen,
+              los PRs y el e1RM ({E1RM_FORMULA_LABELS[prefs.e1rmFormula]}) excluyen
+              calentamientos (INV-03).
+            </p>
+          </div>
+          <Link
+            href="/app/analytics"
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <LineChart aria-hidden="true" className="h-4 w-4" />
+            Progresión
+          </Link>
+        </div>
       </section>
 
       {loading ? (
@@ -84,12 +134,21 @@ export default function HistoryPage() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {entries.map(({ session, sets }) => {
+          {entries.map(({ session, sets }, entryIdx) => {
             const summary = summarizeSessionSets(sets);
+            const isExpanded = expandedSessionId === session.id;
             const dateLabel = new Date(session.startedAt).toLocaleString("es-MX", {
               dateStyle: "medium",
               timeStyle: "short",
             });
+
+            const exerciseNames = new Map(
+              session.exercises.map((ex) => [ex.exerciseId, ex.exerciseName]),
+            );
+            const groupedExerciseIds = Array.from(
+              new Set(sets.map((s) => s.exerciseId)),
+            );
+
             return (
               <li
                 key={session.id}
@@ -111,6 +170,7 @@ export default function HistoryPage() {
                     }
                   />
                 </div>
+
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded-xl bg-subtle p-2.5">
                     <dt className="text-muted">Trabajo</dt>
@@ -131,6 +191,117 @@ export default function HistoryPage() {
                     </dd>
                   </div>
                 </dl>
+
+                <div className="mt-3">
+                  <Button
+                    variant="ghost"
+                    aria-expanded={isExpanded}
+                    onClick={() =>
+                      setExpandedSessionId(isExpanded ? null : session.id)
+                    }
+                    className="w-full justify-between px-3 text-xs"
+                  >
+                    <span>
+                      {isExpanded
+                        ? "Ocultar desglose de series"
+                        : "Ver desglose de series y e1RM"}
+                    </span>
+                    {isExpanded ? (
+                      <ChevronUp aria-hidden="true" className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+
+                {isExpanded ? (
+                  <div className="mt-3 space-y-4 border-t border-border pt-3">
+                    {groupedExerciseIds.map((exerciseId) => {
+                      const exSets = sets.filter((s) => s.exerciseId === exerciseId);
+                      const prevSets = findPreviousSetsForExercise(
+                        entryIdx,
+                        exerciseId,
+                      );
+                      const progression =
+                        prevSets.length > 0
+                          ? calculateExerciseNetProgression(exSets, prevSets)
+                          : null;
+                      const badge = progression
+                        ? formatProgressionBadge(progression.breakdown.score)
+                        : null;
+
+                      return (
+                        <div key={exerciseId} className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-semibold text-foreground">
+                              {exerciseNames.get(exerciseId) ?? exerciseId}
+                            </h3>
+                            {progression && badge ? (
+                              <StatusBadge
+                                tone={badge.tone}
+                                icon={badge.icon}
+                                symbol={badge.symbol}
+                                label={`${progression.breakdown.improvements} mej., ${progression.breakdown.regressions} retr.`}
+                              />
+                            ) : (
+                              <StatusBadge tone="neutral" label="Sin sesión previa" />
+                            )}
+                          </div>
+
+                          <ul className="space-y-1.5">
+                            {exSets.map((s) => {
+                              const e1rm = calculateSetE1rm(s, {
+                                formula: prefs.e1rmFormula,
+                              });
+                              return (
+                                <li
+                                  key={s.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2 text-xs"
+                                >
+                                  <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                                    <span className="font-bold text-foreground">
+                                      {s.isWarmup ? "C" : `S${s.setNumber}`}
+                                    </span>
+                                    {s.limbSide !== "both" ? (
+                                      <span className="rounded bg-surface px-1.5 py-0.5 font-semibold uppercase text-accent">
+                                        {s.limbSide === "left" ? "L" : "R"}
+                                      </span>
+                                    ) : null}
+                                    <span className="text-foreground">
+                                      {formatWeightDisplay(s.weightKg, prefs.weightUnit)} ×{" "}
+                                      {s.reps ?? "—"}
+                                    </span>
+                                    <span className="text-muted">
+                                      {s.reachedFailure
+                                        ? "@ F"
+                                        : s.effortValue !== null
+                                          ? `@ ${s.effortValue} ${(s.effortScale ?? prefs.effortScale).toUpperCase()}`
+                                          : "@ —"}
+                                    </span>
+                                  </div>
+
+                                  {s.isWarmup ? (
+                                    <span className="text-muted">Excluida (INV-03)</span>
+                                  ) : e1rm.outOfPrecisionRange ? (
+                                    <span className="text-warning">
+                                      Fuera de rango &gt;12 reps
+                                    </span>
+                                  ) : e1rm.e1rmKg !== null ? (
+                                    <span className="font-mono tabular-nums text-foreground-secondary">
+                                      e1RM {formatWeightDisplay(e1rm.e1rmKg, prefs.weightUnit)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted">—</span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </li>
             );
           })}

@@ -83,13 +83,19 @@ export default function AppOverviewPage() {
           nube con Supabase RLS se activará en el Slice 4 sin perder compatibilidad con
           los UUID ya encolados.
         </p>
-        <div className="mt-5">
+        <div className="mt-5 flex flex-wrap gap-3">
           <Link
             href="/app/workout"
             className={buttonVariants({ variant: "primary", size: "lg" })}
           >
             <Dumbbell aria-hidden="true" className="h-4 w-4" />
             {activeSessionName ? "Continuar sesión activa" : "Iniciar entrenamiento"}
+          </Link>
+          <Link
+            href="/app/analytics"
+            className={buttonVariants({ variant: "secondary", size: "lg" })}
+          >
+            Ver progresión y e1RM
           </Link>
         </div>
       </section>
@@ -142,10 +148,11 @@ export default function AppOverviewPage() {
         <div className="flex items-start gap-3">
           <Database aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
           <p>
-            Próximos cortes planificados: <strong>Slice 2</strong> (e1RM con RIR,{" "}
-            <em>Net Progression</em> y gráficos Recharts), <strong>Slice 3</strong> (mapa
-            muscular 2D y lesiones/Smart Swap), <strong>Slice 4</strong> (Supabase RLS y
-            programas) y <strong>Slice 5</strong> (importador CSV y calculadoras SEO).
+            Slices 1 y 2 activos (registro offline, temporizador en cascada, e1RM con
+            RIR, <em>Net Progression</em>, Doble Progresión y gráficos Recharts).
+            Siguientes cortes: <strong>Slice 3</strong> (mapa muscular 2D y
+            lesiones/Smart Swap), <strong>Slice 4</strong> (Supabase RLS y programas) y{" "}
+            <strong>Slice 5</strong> (importador CSV y calculadoras SEO).
           </p>
         </div>
       </div>

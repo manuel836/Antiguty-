@@ -9,12 +9,21 @@ import {
   Eye,
   EyeOff,
   Flame,
+  LineChart,
   Plus,
   Search,
   Smartphone,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
+import type { NetProgressionBreakdown } from "@/entities/analytics";
+import { computeDoubleProgressionSuggestion } from "@/entities/analytics/lib/double-progression";
+import { findPeakE1rm } from "@/entities/analytics/lib/e1rm";
+import {
+  calculateExerciseNetProgression,
+  calculateSessionNetProgression,
+} from "@/entities/analytics/lib/net-progression";
 import { getAnatomicalCoverage } from "@/entities/exercise";
 import {
   createCustomExerciseOffline,
@@ -63,7 +72,7 @@ import {
   saveLocalPreferences,
   useLocalPreferences,
 } from "@/shared/lib/preferences";
-import { formatWeightDisplay } from "@/shared/lib/units";
+import { formatWeightDisplay, kgToLb } from "@/shared/lib/units";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
@@ -93,6 +102,20 @@ function formatElapsed(startedAtIso: string, nowMs: number): string {
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
+function getNetProgressionBadgeMeta(score: number): {
+  tone: "positive" | "danger" | "neutral";
+  symbol: string;
+  icon: "auto" | "down";
+} {
+  if (score > 0) {
+    return { tone: "positive", symbol: `+${score} ▲`, icon: "auto" };
+  }
+  if (score < 0) {
+    return { tone: "danger", symbol: `${score} ▼`, icon: "down" };
+  }
+  return { tone: "neutral", symbol: "0 =", icon: "auto" };
+}
+
 export function WorkoutLogger() {
   const prefs = useLocalPreferences();
   const [loading, setLoading] = useState(true);
@@ -107,6 +130,8 @@ export function WorkoutLogger() {
   const [summaryResult, setSummaryResult] = useState<{
     sessionName: string;
     summary: SessionSummary;
+    netProgression: NetProgressionBreakdown | null;
+    peakE1rmKg: number | null;
   } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -422,12 +447,35 @@ export function WorkoutLogger() {
     }
     const summary = summarizeSessionSets(sessionSets);
     const sessionName = session.templateSnapshotName;
+    const progressionBreakdowns = session.exercises
+      .map((ex) => {
+        const current = sessionSets.filter((s) => s.exerciseId === ex.exerciseId);
+        const previous = previousByExercise[ex.exerciseId] ?? [];
+        if (current.length === 0 || previous.length === 0) {
+          return null;
+        }
+        const res = calculateExerciseNetProgression(current, previous);
+        return res.pairs.length > 0 ? res.breakdown : null;
+      })
+      .filter((b): b is NetProgressionBreakdown => b !== null);
+
+    const netProgression =
+      progressionBreakdowns.length > 0
+        ? calculateSessionNetProgression(progressionBreakdowns)
+        : null;
+    const peak = findPeakE1rm(sessionSets, { formula: prefs.e1rmFormula });
+
     await completeWorkoutSessionOffline(localDb, session.id);
     notifyOutboxChanged();
     setTimer(null);
     setSession(null);
     setSessionSets([]);
-    setSummaryResult({ sessionName, summary });
+    setSummaryResult({
+      sessionName,
+      summary,
+      netProgression,
+      peakE1rmKg: peak?.e1rmKg ?? null,
+    });
   };
 
   const activeSummary = useMemo(
@@ -463,11 +511,26 @@ export function WorkoutLogger() {
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <StatusBadge tone="positive" symbol="✓" label="Sesión finalizada" />
             <StatusBadge tone="neutral" label="Guardada en IndexedDB" />
+            {summaryResult.netProgression ? (
+              (() => {
+                const meta = getNetProgressionBadgeMeta(
+                  summaryResult.netProgression.score,
+                );
+                return (
+                  <StatusBadge
+                    tone={meta.tone}
+                    icon={meta.icon}
+                    symbol={meta.symbol}
+                    label={`${summaryResult.netProgression.improvements} mej., ${summaryResult.netProgression.regressions} retr.`}
+                  />
+                );
+              })()
+            ) : null}
           </div>
           <h1 className="text-xl font-semibold text-foreground">
             Resumen: {summaryResult.sessionName}
           </h1>
-          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-border bg-subtle p-3">
               <dt className="text-xs text-muted">Series de trabajo</dt>
               <dd
@@ -486,7 +549,7 @@ export function WorkoutLogger() {
                 {summaryResult.summary.warmupSetCount}
               </dd>
             </div>
-            <div className="col-span-2 rounded-xl border border-border bg-subtle p-3 sm:col-span-1">
+            <div className="rounded-xl border border-border bg-subtle p-3">
               <dt className="text-xs text-muted">Volumen de trabajo</dt>
               <dd
                 data-testid="summary-working-volume"
@@ -496,6 +559,12 @@ export function WorkoutLogger() {
                   summaryResult.summary.workingVolumeKg,
                   prefs.weightUnit,
                 )}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-border bg-subtle p-3">
+              <dt className="text-xs text-muted">Pico e1RM sesión</dt>
+              <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground">
+                {formatWeightDisplay(summaryResult.peakE1rmKg, prefs.weightUnit)}
               </dd>
             </div>
           </dl>
@@ -509,8 +578,17 @@ export function WorkoutLogger() {
               Nueva sesión
             </Button>
             <Link
-              href="/app/history"
+              href="/app/analytics"
+              prefetch={false}
               className={buttonVariants({ variant: "secondary" })}
+            >
+              <LineChart aria-hidden="true" className="h-4 w-4" />
+              Ver progresión
+            </Link>
+            <Link
+              href="/app/history"
+              prefetch={false}
+              className={buttonVariants({ variant: "subtle" })}
             >
               Ver historial
             </Link>
@@ -669,6 +747,20 @@ export function WorkoutLogger() {
                       activeLimb,
                     );
                 const hint = buildPreviousSetHint(previousMatch, prefs.weightUnit);
+                const liveProgression =
+                  previousWorking.length > 0 && logged.some((s) => !s.isWarmup)
+                    ? calculateExerciseNetProgression(logged, previousWorking)
+                    : null;
+                const doubleProgression =
+                  previousWorking.length > 0 &&
+                  exercise.repMin !== null &&
+                  exercise.repMax !== null
+                    ? computeDoubleProgressionSuggestion(previousWorking, {
+                        repMin: exercise.repMin,
+                        repMax: exercise.repMax,
+                        weightIncrementKg: exercise.weightIncrementKg,
+                      })
+                    : null;
 
                 return (
                   <article
@@ -714,6 +806,87 @@ export function WorkoutLogger() {
                         )}
                       </Button>
                     </div>
+
+                    {liveProgression && liveProgression.pairs.length > 0 ? (
+                      <div
+                        data-testid={`net-progression-badge-${exercise.slug}`}
+                        className="mt-3 flex flex-wrap items-center gap-2"
+                      >
+                        {(() => {
+                          const meta = getNetProgressionBadgeMeta(
+                            liveProgression.breakdown.score,
+                          );
+                          return (
+                            <StatusBadge
+                              tone={meta.tone}
+                              icon={meta.icon}
+                              symbol={meta.symbol}
+                              label={`${liveProgression.breakdown.improvements} mejora${liveProgression.breakdown.improvements === 1 ? "" : "s"}, ${liveProgression.breakdown.regressions} retroceso${liveProgression.breakdown.regressions === 1 ? "" : "s"}`}
+                            />
+                          );
+                        })()}
+                        {exercise.isUnilateral && liveProgression.byLimb.left ? (
+                          <StatusBadge
+                            tone={getNetProgressionBadgeMeta(liveProgression.byLimb.left.score).tone}
+                            icon={getNetProgressionBadgeMeta(liveProgression.byLimb.left.score).icon}
+                            symbol={`L ${getNetProgressionBadgeMeta(liveProgression.byLimb.left.score).symbol}`}
+                            label="Izq."
+                          />
+                        ) : null}
+                        {exercise.isUnilateral && liveProgression.byLimb.right ? (
+                          <StatusBadge
+                            tone={getNetProgressionBadgeMeta(liveProgression.byLimb.right.score).tone}
+                            icon={getNetProgressionBadgeMeta(liveProgression.byLimb.right.score).icon}
+                            symbol={`R ${getNetProgressionBadgeMeta(liveProgression.byLimb.right.score).symbol}`}
+                            label="Der."
+                          />
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {doubleProgression ? (
+                      <div
+                        data-testid={`double-progression-banner-${exercise.slug}`}
+                        className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/30 bg-subtle px-3 py-2.5 text-xs"
+                      >
+                        <div className="flex min-w-0 items-start gap-2">
+                          <Sparkles
+                            aria-hidden="true"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground">
+                              {doubleProgression.action === "increase_load"
+                                ? `+${formatWeightDisplay(doubleProgression.deltaWeightKg, prefs.weightUnit)} → ${formatWeightDisplay(doubleProgression.suggestedWeightKg, prefs.weightUnit)} · Objetivo ${doubleProgression.suggestedReps} reps`
+                                : `Mantener ${formatWeightDisplay(doubleProgression.suggestedWeightKg, prefs.weightUnit)} · Objetivo ${doubleProgression.suggestedReps} reps`}
+                            </p>
+                            <p className="mt-0.5 text-foreground-secondary">
+                              {doubleProgression.reason}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          data-testid={`apply-progression-btn-${exercise.slug}`}
+                          onClick={() => {
+                            const targetDisplay =
+                              prefs.weightUnit === "lb"
+                                ? kgToLb(doubleProgression.suggestedWeightKg)
+                                : doubleProgression.suggestedWeightKg;
+                            updateDraft(exercise, {
+                              weightInput:
+                                targetDisplay !== null ? String(targetDisplay) : "",
+                              repsInput: String(doubleProgression.suggestedReps),
+                              isWarmup: false,
+                            });
+                          }}
+                          className="shrink-0 px-3 text-xs"
+                        >
+                          Aplicar
+                        </Button>
+                      </div>
+                    ) : null}
 
                     {logged.length > 0 ? (
                       <ul className="mt-3 space-y-2" aria-label={`Series registradas de ${exercise.exerciseName}`}>
