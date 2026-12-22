@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+.next/
+out/
+build/
+dist/
+
+# Testing and coverage
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# TypeScript / Next generated files
+*.tsbuildinfo
+next-env.d.ts
+
+# Local MCP secrets (keep .agents/ committed so Antigravity indexes rules & skills!)
+.agents/mcp_config.json
+
+# OS files
+.DS_Store
+
+# Python bytecode
+__pycache__/
+*.pyc

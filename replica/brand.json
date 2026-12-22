@@ -1,0 +1,6 @@
+{
+  "name": "IronLedger",
+  "avoid": ["Tracked", "Tracked Pro", "Stay in the green"],
+  "domains": ["tracked.gg", "docs.tracked.gg"],
+  "colors": ["#22c55e", "#16a34a", "#00e676"]
+}

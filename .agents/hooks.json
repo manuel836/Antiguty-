@@ -1,0 +1,30 @@
+{
+  "safety-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f ./hooks/validate-tool-call.mjs ] && node ./hooks/validate-tool-call.mjs || node .agents/hooks/validate-tool-call.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "post-edit-typecheck": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f ./hooks/post-edit-typecheck.mjs ] && node ./hooks/post-edit-typecheck.mjs || node .agents/hooks/post-edit-typecheck.mjs",
+            "timeout": 25
+          }
+        ]
+      }
+    ]
+  }
+}

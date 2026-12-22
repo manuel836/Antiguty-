@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --canvas: oklch(0.9818 0.0054 95.1);
+  --surface: oklch(1.0000 0.0000 89.9);
+  --subtle: oklch(0.9515 0.0067 97.4);
+  --foreground: oklch(0.1998 0.0086 264.4);
+  --foreground-secondary: oklch(0.3934 0.0255 264.2);
+  --muted: oklch(0.4670 0.0294 265.3);
+  --accent: oklch(0.4882 0.2172 264.4);
+  --accent-fill: oklch(0.4882 0.2172 264.4);
+  --on-accent: oklch(1.0000 0.0000 89.9);
+  --positive: oklch(0.4767 0.0799 185.6);
+  --positive-subtle: oklch(0.9562 0.0150 186.7);
+  --warning: oklch(0.4794 0.1194 54.5);
+  --warning-subtle: oklch(0.9665 0.0199 70.0);
+  --danger: oklch(0.5003 0.1821 29.5);
+  --danger-subtle: oklch(0.9563 0.0186 21.6);
+  --border: oklch(0.8754 0.0111 95.2);
+  --border-strong: oklch(0.5552 0.0296 266.4);
+  --ring: oklch(0.4882 0.2172 264.4);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: oklch(0.1864 0.0088 264.3);
+  --surface: oklch(0.2217 0.0126 264.3);
+  --subtle: oklch(0.2639 0.0161 264.2);
+  --foreground: oklch(0.9635 0.0067 97.4);
+  --foreground-secondary: oklch(0.8443 0.0149 264.5);
+  --muted: oklch(0.7110 0.0250 264.4);
+  --accent: oklch(0.7137 0.1434 254.6);
+  --accent-fill: oklch(0.4882 0.2172 264.4);
+  --on-accent: oklch(1.0000 0.0000 89.9);
+  --positive: oklch(0.7845 0.1325 181.9);
+  --positive-subtle: oklch(0.2649 0.0304 188.5);
+  --warning: oklch(0.8369 0.1644 84.4);
+  --warning-subtle: oklch(0.2627 0.0357 74.2);
+  --danger: oklch(0.7106 0.1661 22.2);
+  --danger-subtle: oklch(0.2469 0.0467 21.0);
+  --border: oklch(0.3244 0.0229 264.2);
+  --border-strong: oklch(0.5923 0.0310 265.3);
+  --ring: oklch(0.7137 0.1434 254.6);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-foreground: var(--foreground);
+  --color-foreground-secondary: var(--foreground-secondary);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-positive: var(--positive);
+  --color-positive-subtle: var(--positive-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--canvas);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.safe-area-pad {
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
