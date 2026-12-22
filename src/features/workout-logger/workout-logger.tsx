@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeftRight,
   Check,
   Clock,
   Dumbbell,
@@ -12,6 +13,7 @@ import {
   LineChart,
   Plus,
   Search,
+  ShieldAlert,
   Smartphone,
   Sparkles,
   Trash2,
@@ -24,12 +26,16 @@ import {
   calculateExerciseNetProgression,
   calculateSessionNetProgression,
 } from "@/entities/analytics/lib/net-progression";
-import { getAnatomicalCoverage } from "@/entities/exercise";
+import {
+  getAnatomicalCoverage,
+  type ExerciseSummary,
+} from "@/entities/exercise";
 import {
   createCustomExerciseOffline,
   ensureCatalogSeeded,
   searchExercisesOffline,
 } from "@/entities/exercise/lib/catalog-seed";
+import { evaluateExerciseLimitation } from "@/entities/limitation/lib/smart-swap";
 import type { LimbSide } from "@/entities/session";
 import {
   adjustWallClockTimer,
@@ -49,6 +55,7 @@ import {
   parseSetDraftToKg,
   type SetDraftInput,
 } from "@/entities/session/lib/set-autofill";
+import { SmartSwapDialog } from "@/features/injury-swap/smart-swap-dialog";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import {
   addExerciseToActiveSessionOffline,
@@ -56,11 +63,15 @@ import {
   deleteSetOfflineFirst,
   getActiveWorkoutSession,
   getPreviousExerciseWorkingSets,
+  listLimitationsOffline,
   localDb,
   recordSetOfflineFirst,
   STARTER_WORKOUT_TEMPLATES,
   startWorkoutSessionOffline,
+  swapExerciseInActiveSessionOffline,
+  upsertLimitationOffline,
   type LocalExerciseRecord,
+  type LocalLimitationRecord,
   type LocalSessionExerciseItem,
   type LocalWorkoutSessionRecord,
   type LocalWorkoutSetRecord,
@@ -77,6 +88,26 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
 import { RestTimerDock } from "@/widgets/rest-timer-dock/rest-timer-dock";
+
+function toExerciseSummary(record: LocalExerciseRecord): ExerciseSummary {
+  return {
+    id: record.id,
+    slug: record.slug,
+    name: record.name,
+    category: record.category,
+    equipment: record.equipment,
+    mechanic: record.mechanic ?? null,
+    forceType: record.forceType ?? null,
+    isUnilateral: Boolean(record.isUnilateral),
+    isBodyweight: Boolean(record.isBodyweight),
+    weightIncrementKg: record.weightIncrementKg ?? 2.5,
+    primaryMuscles: record.primaryMuscles,
+    secondaryMuscles: record.secondaryMuscles,
+    jointsInvolved: record.jointsInvolved,
+    movementPattern: record.movementPattern ?? null,
+    anatomicalCoverageComplete: record.anatomicalCoverageComplete,
+  };
+}
 
 interface DraftState extends SetDraftInput {
   isWarmup: boolean;
@@ -141,6 +172,12 @@ export function WorkoutLogger() {
   const [catalogResults, setCatalogResults] = useState<LocalExerciseRecord[]>([]);
   const [customName, setCustomName] = useState("");
 
+  // Limitations & Smart Swap state (Slice 3)
+  const [fullCatalog, setFullCatalog] = useState<LocalExerciseRecord[]>([]);
+  const [activeLimitations, setActiveLimitations] = useState<LocalLimitationRecord[]>([]);
+  const [swapSourceExercise, setSwapSourceExercise] =
+    useState<LocalExerciseRecord | null>(null);
+
   const wakeLock = useScreenWakeLock(Boolean(session && prefs.keepScreenAwake));
 
   useEffect(() => {
@@ -173,10 +210,16 @@ export function WorkoutLogger() {
     const bootstrap = async () => {
       try {
         await ensureCatalogSeeded(localDb);
-        const current = await getActiveWorkoutSession(localDb);
+        const [current, catalogList, limitationsList] = await Promise.all([
+          getActiveWorkoutSession(localDb),
+          localDb.exercises.toArray(),
+          listLimitationsOffline(localDb, { activeOnly: true }),
+        ]);
         if (!active) {
           return;
         }
+        setFullCatalog(catalogList);
+        setActiveLimitations(limitationsList);
         if (current) {
           setSession(current.session);
           setSessionSets(current.sets);
@@ -204,6 +247,49 @@ export function WorkoutLogger() {
       active = false;
     };
   }, []);
+
+  const catalogById = useMemo(
+    () => new Map(fullCatalog.map((item) => [item.id, item])),
+    [fullCatalog],
+  );
+
+  const handleQuickPainReport = async (exerciseRecord: LocalExerciseRecord) => {
+    const primaryJoint = exerciseRecord.jointsInvolved[0];
+    await upsertLimitationOffline(localDb, {
+      title: `Molestia reportada en ${exerciseRecord.name}`,
+      severity: "avoid",
+      targetType: primaryJoint ? "joint" : "exercise",
+      targetValue: primaryJoint ?? exerciseRecord.slug,
+      notes: "Registrada desde botón rápido en sesión activa.",
+    });
+    const refreshed = await listLimitationsOffline(localDb, { activeOnly: true });
+    setActiveLimitations(refreshed);
+    notifyOutboxChanged();
+    setSwapSourceExercise(exerciseRecord);
+  };
+
+  const handleApplySmartSwap = async (replacement: LocalExerciseRecord) => {
+    if (!session || !swapSourceExercise) {
+      return;
+    }
+    const updated = await swapExerciseInActiveSessionOffline(
+      localDb,
+      session.id,
+      swapSourceExercise.id,
+      replacement,
+    );
+    if (updated) {
+      setSession(updated);
+      const prevSets = await getPreviousExerciseWorkingSets(
+        localDb,
+        replacement.id,
+        updated.id,
+      );
+      setPreviousByExercise((prev) => ({ ...prev, [replacement.id]: prevSets }));
+      notifyOutboxChanged();
+    }
+    setSwapSourceExercise(null);
+  };
 
   useEffect(() => {
     if (!pickerOpen) {
@@ -356,6 +442,9 @@ export function WorkoutLogger() {
       jointsInvolved: [],
     });
     setCustomName("");
+    setFullCatalog((prev) =>
+      prev.some((item) => item.id === created.id) ? prev : [...prev, created],
+    );
     await handleAddExercise(created);
   };
 
@@ -762,6 +851,15 @@ export function WorkoutLogger() {
                       })
                     : null;
 
+                const catalogRecord = catalogById.get(exercise.exerciseId) ?? null;
+                const limitationEval =
+                  catalogRecord && activeLimitations.length > 0
+                    ? evaluateExerciseLimitation(
+                        toExerciseSummary(catalogRecord),
+                        activeLimitations,
+                      )
+                    : null;
+
                 return (
                   <article
                     key={exercise.exerciseId}
@@ -784,28 +882,90 @@ export function WorkoutLogger() {
                         </div>
                       </div>
 
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={
-                          prefs.hidePreviousRepsEffort
-                            ? "Mostrar reps y esfuerzo previos"
-                            : "Ocultar reps y esfuerzo previos"
-                        }
-                        aria-pressed={prefs.hidePreviousRepsEffort}
-                        onClick={() =>
-                          saveLocalPreferences({
-                            hidePreviousRepsEffort: !prefs.hidePreviousRepsEffort,
-                          })
-                        }
-                      >
-                        {prefs.hidePreviousRepsEffort ? (
-                          <EyeOff aria-hidden="true" className="h-4 w-4" />
-                        ) : (
-                          <Eye aria-hidden="true" className="h-4 w-4" />
-                        )}
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        {catalogRecord ? (
+                          <Button
+                            variant="ghost"
+                            size="default"
+                            data-testid={`pain-report-btn-${exercise.slug}`}
+                            onClick={() => void handleQuickPainReport(catalogRecord)}
+                            className="px-2.5 text-xs text-danger"
+                          >
+                            <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5" />
+                            <span>Me dolió</span>
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={
+                            prefs.hidePreviousRepsEffort
+                              ? "Mostrar reps y esfuerzo previos"
+                              : "Ocultar reps y esfuerzo previos"
+                          }
+                          aria-pressed={prefs.hidePreviousRepsEffort}
+                          onClick={() =>
+                            saveLocalPreferences({
+                              hidePreviousRepsEffort: !prefs.hidePreviousRepsEffort,
+                            })
+                          }
+                        >
+                          {prefs.hidePreviousRepsEffort ? (
+                            <EyeOff aria-hidden="true" className="h-4 w-4" />
+                          ) : (
+                            <Eye aria-hidden="true" className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
                     </div>
+
+                    {catalogRecord &&
+                    limitationEval &&
+                    limitationEval.status !== "safe" ? (
+                      <div
+                        data-testid={`limitation-warning-${exercise.slug}`}
+                        className={cn(
+                          "mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs",
+                          limitationEval.status === "avoid"
+                            ? "border-danger/40 bg-danger-subtle text-danger"
+                            : limitationEval.status === "caution"
+                              ? "border-warning/40 bg-warning-subtle text-warning"
+                              : "border-border-strong bg-subtle text-foreground-secondary",
+                        )}
+                      >
+                        <div className="flex min-w-0 flex-col gap-1">
+                          <StatusBadge
+                            tone={
+                              limitationEval.status === "avoid"
+                                ? "danger"
+                                : limitationEval.status === "caution"
+                                  ? "warning"
+                                  : "neutral"
+                            }
+                            label={
+                              limitationEval.status === "avoid"
+                                ? "Evitar"
+                                : limitationEval.status === "caution"
+                                  ? "Precaución"
+                                  : "Cobertura desconocida"
+                            }
+                          />
+                          <p className="text-foreground">
+                            {limitationEval.reasons.join(" · ")} (no bloqueante)
+                          </p>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="default"
+                          data-testid={`open-smart-swap-btn-${exercise.slug}`}
+                          onClick={() => setSwapSourceExercise(catalogRecord)}
+                          className="shrink-0 px-3 text-xs"
+                        >
+                          <ArrowLeftRight aria-hidden="true" className="h-3.5 w-3.5" />
+                          Cambiar ejercicio
+                        </Button>
+                      </div>
+                    ) : null}
 
                     {liveProgression && liveProgression.pairs.length > 0 ? (
                       <div
@@ -1192,6 +1352,18 @@ export function WorkoutLogger() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {swapSourceExercise ? (
+        <SmartSwapDialog
+          sourceExercise={swapSourceExercise}
+          catalog={fullCatalog}
+          activeLimitations={activeLimitations}
+          onSelectReplacement={(replacement) =>
+            void handleApplySmartSwap(replacement)
+          }
+          onClose={() => setSwapSourceExercise(null)}
+        />
       ) : null}
 
       <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">

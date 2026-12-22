@@ -242,6 +242,31 @@ export function ProgressionDashboard() {
   return (
     <div className="flex flex-col gap-5">
       <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Link
+            href="/app/analytics"
+            prefetch={false}
+            aria-current="page"
+            className={buttonVariants({ variant: "primary" })}
+          >
+            Progresión e1RM
+          </Link>
+          <Link
+            href="/app/muscles"
+            prefetch={false}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            Mapa muscular 2D
+          </Link>
+          <Link
+            href="/app/limitations"
+            prefetch={false}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            Lesiones
+          </Link>
+        </div>
+
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Progresión y e1RM
         </h1>

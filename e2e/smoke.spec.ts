@@ -7,6 +7,8 @@ const ROUTES = [
   "/app",
   "/app/workout",
   "/app/analytics",
+  "/app/muscles",
+  "/app/limitations",
   "/app/exercises",
   "/app/history",
   "/app/settings",

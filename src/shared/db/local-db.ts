@@ -4,9 +4,29 @@ import type {
   ExerciseMechanic,
   ForceType,
 } from "@/entities/exercise";
+import type {
+  LimitationSeverity,
+  LimitationStatus,
+  LimitationTargetType,
+} from "@/entities/limitation";
 import type { EffortScale, LimbSide, SessionStatus } from "@/entities/session";
 
 export type SyncStatus = "pending" | "syncing" | "synced" | "failed";
+
+export interface LocalLimitationRecord {
+  id: string;
+  title: string;
+  notes: string | null;
+  severity: LimitationSeverity;
+  status: LimitationStatus;
+  targetType: LimitationTargetType;
+  targetValue: string;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  clientMutationId: string;
+  syncStatus: SyncStatus;
+}
 
 export type OutboxEntity =
   | "workout_sessions"
@@ -256,7 +276,7 @@ export class TrainingLocalDB extends Dexie {
   templates!: Table<Record<string, unknown>, string>;
   sessions!: Table<LocalWorkoutSessionRecord, string>;
   sets!: Table<LocalWorkoutSetRecord, string>;
-  limitations!: Table<Record<string, unknown>, string>;
+  limitations!: Table<LocalLimitationRecord, string>;
   syncOutbox!: Table<OutboxMutation, string>;
 
   constructor(databaseName = "TrainingAppOfflineDB") {
@@ -591,4 +611,171 @@ export async function getPreviousExerciseWorkingSets(
 
 export async function getOutboxPendingCount(db: TrainingLocalDB): Promise<number> {
   return db.syncOutbox.count();
+}
+
+export async function upsertLimitationOffline(
+  db: TrainingLocalDB,
+  input: {
+    id?: string;
+    title: string;
+    notes?: string | null;
+    severity: LimitationSeverity;
+    status?: LimitationStatus;
+    targetType: LimitationTargetType;
+    targetValue: string;
+  },
+): Promise<{ limitation: LocalLimitationRecord; mutation: OutboxMutation }> {
+  const nowIso = new Date().toISOString();
+  const id = input.id ?? crypto.randomUUID();
+  const mutationId = crypto.randomUUID();
+  const existing = await db.limitations.get(id);
+  const status: LimitationStatus = input.status ?? existing?.status ?? "active";
+
+  const record: LocalLimitationRecord = {
+    id,
+    title: input.title.trim(),
+    notes: input.notes?.trim() ? input.notes.trim() : null,
+    severity: input.severity,
+    status,
+    targetType: input.targetType,
+    targetValue: input.targetValue.trim(),
+    resolvedAt: status === "resolved" ? (existing?.resolvedAt ?? nowIso) : null,
+    createdAt: existing?.createdAt ?? nowIso,
+    updatedAt: nowIso,
+    clientMutationId: mutationId,
+    syncStatus: "pending",
+  };
+
+  const mutation: OutboxMutation = {
+    id: mutationId,
+    entity: "training_limitations",
+    operation: "upsert",
+    payload: { ...record },
+    createdAt: Date.now(),
+    retryCount: 0,
+  };
+
+  await db.transaction("rw", db.limitations, db.syncOutbox, async () => {
+    await db.limitations.put(record);
+    await db.syncOutbox.put(mutation);
+  });
+
+  return { limitation: record, mutation };
+}
+
+export async function updateLimitationStatusOffline(
+  db: TrainingLocalDB,
+  id: string,
+  status: LimitationStatus,
+): Promise<LocalLimitationRecord | null> {
+  const existing = await db.limitations.get(id);
+  if (!existing) {
+    return null;
+  }
+  const { limitation } = await upsertLimitationOffline(db, {
+    id: existing.id,
+    title: existing.title,
+    notes: existing.notes,
+    severity: existing.severity,
+    status,
+    targetType: existing.targetType,
+    targetValue: existing.targetValue,
+  });
+  return limitation;
+}
+
+export async function deleteLimitationOffline(
+  db: TrainingLocalDB,
+  id: string,
+): Promise<boolean> {
+  const mutationId = crypto.randomUUID();
+  let deleted = false;
+
+  await db.transaction("rw", db.limitations, db.syncOutbox, async () => {
+    const existing = await db.limitations.get(id);
+    if (!existing) {
+      return;
+    }
+    await db.limitations.delete(id);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "training_limitations",
+      operation: "delete",
+      payload: { id },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+    deleted = true;
+  });
+
+  return deleted;
+}
+
+export async function listLimitationsOffline(
+  db: TrainingLocalDB,
+  options: { activeOnly?: boolean } = {},
+): Promise<LocalLimitationRecord[]> {
+  const all = await db.limitations.toArray();
+  const filtered = options.activeOnly
+    ? all.filter((item) => item.status === "active" || item.status === "recovering")
+    : all;
+  return filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/**
+ * Reemplaza un ejercicio dentro de la instantánea de la sesión activa (INV-02)
+ * conservando orden y prescripción objetivo, sin alterar sesiones pasadas.
+ */
+export async function swapExerciseInActiveSessionOffline(
+  db: TrainingLocalDB,
+  sessionId: string,
+  oldExerciseId: string,
+  replacement: LocalExerciseRecord,
+): Promise<LocalWorkoutSessionRecord | null> {
+  const mutationId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  let updated: LocalWorkoutSessionRecord | null = null;
+
+  await db.transaction("rw", db.sessions, db.syncOutbox, async () => {
+    const existing = await db.sessions.get(sessionId);
+    if (!existing) {
+      return;
+    }
+    const nextExercises = existing.exercises.map((item) => {
+      if (item.exerciseId !== oldExerciseId) {
+        return item;
+      }
+      return {
+        ...item,
+        exerciseId: replacement.id,
+        slug: replacement.slug,
+        exerciseName: replacement.name,
+        equipment: replacement.equipment,
+        isUnilateral: Boolean(replacement.isUnilateral),
+        isBodyweight: Boolean(replacement.isBodyweight),
+        weightIncrementKg: replacement.weightIncrementKg ?? 2.5,
+        primaryMuscles: replacement.primaryMuscles,
+      };
+    });
+
+    updated = {
+      ...existing,
+      exercises: nextExercises,
+      clientMutationId: mutationId,
+      syncStatus: "pending",
+      updatedAt: nowIso,
+    };
+
+    await db.sessions.put(updated);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "workout_sessions",
+      operation: "upsert",
+      payload: { ...updated },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+  });
+
+  return updated;
 }

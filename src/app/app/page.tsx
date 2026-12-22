@@ -93,9 +93,24 @@ export default function AppOverviewPage() {
           </Link>
           <Link
             href="/app/analytics"
+            prefetch={false}
             className={buttonVariants({ variant: "secondary", size: "lg" })}
           >
-            Ver progresión y e1RM
+            Progresión e1RM
+          </Link>
+          <Link
+            href="/app/muscles"
+            prefetch={false}
+            className={buttonVariants({ variant: "secondary", size: "lg" })}
+          >
+            Mapa muscular 2D
+          </Link>
+          <Link
+            href="/app/limitations"
+            prefetch={false}
+            className={buttonVariants({ variant: "subtle", size: "lg" })}
+          >
+            Lesiones y Smart Swap
           </Link>
         </div>
       </section>
@@ -148,10 +163,9 @@ export default function AppOverviewPage() {
         <div className="flex items-start gap-3">
           <Database aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
           <p>
-            Slices 1 y 2 activos (registro offline, temporizador en cascada, e1RM con
-            RIR, <em>Net Progression</em>, Doble Progresión y gráficos Recharts).
-            Siguientes cortes: <strong>Slice 3</strong> (mapa muscular 2D y
-            lesiones/Smart Swap), <strong>Slice 4</strong> (Supabase RLS y programas) y{" "}
+            Slices 1, 2 y 3 activos (registro offline, e1RM, <em>Net Progression</em>,
+            Doble Progresión, mapa muscular 2D y lesiones/<em>Smart Swap</em>). Siguientes
+            cortes: <strong>Slice 4</strong> (Supabase RLS y programas periodizados) y{" "}
             <strong>Slice 5</strong> (importador CSV y calculadoras SEO).
           </p>
         </div>

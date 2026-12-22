@@ -10,8 +10,8 @@ Unit display toggle kg/lb without mutating stored kg,settings,must,yes,yes,Slice
 e1RM calculation (Epley/Brzycki/Lander with RIR and 12 effective rep cap),analytics,must,yes,yes,Slice 2 complete (INV-05)
 Sequential Net Progression scoring with L/R independence,analytics,must,yes,yes,Slice 2 complete (UC-02)
 Offline Double Progression suggestions,analytics,must,yes,yes,Slice 2 complete (AC-02.2)
-Weighted 2D SVG muscle analytics (1.0/0.5 + deduplicated weekly frequency),muscles,should,yes,no,Slice 3 (UC-03)
-Training limitations (avoid/caution) non-blocking warnings & Smart Swap,limitations,must,yes,no,Slice 3 (UC-04 INV-06)
+Weighted 2D SVG muscle analytics (1.0/0.5 + deduplicated weekly frequency),muscles,should,yes,yes,Slice 3 complete (UC-03)
+Training limitations (avoid/caution) non-blocking warnings & Smart Swap,limitations,must,yes,yes,Slice 3 complete (UC-04 INV-06)
 PostgreSQL + Supabase Auth + RLS + real syncOutbox reconciliation,backend,must,yes,no,Slice 4
 Periodized program builder (Program/Mesocycle/Microcycle/Day) immutable clone,programs,should,yes,no,Slice 4 (INV-02)
 Strong/Hevy CSV importer normalized to kg,data,should,yes,no,Slice 5 (UC-05)
