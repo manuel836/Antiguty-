@@ -9,6 +9,25 @@ import type {
   LimitationStatus,
   LimitationTargetType,
 } from "@/entities/limitation";
+import {
+  buildClonedProgramGraph,
+  buildClonedTemplate,
+  STARTER_PERIODIZED_PROGRAM,
+  toSessionSnapshotExercises,
+  type LocalProgramRecord,
+  type LocalTemplateExerciseItem,
+  type LocalWorkoutTemplateRecord,
+  type ProgramCategory,
+} from "@/entities/program/lib/program-hierarchy";
+import {
+  serializeFullBackupJson,
+  serializeWorkoutSetsCsv,
+  type CsvImportPlan,
+} from "@/entities/session/lib/data-portability";
+import {
+  prepareOutboxBatch,
+  type OutboxSyncTransport,
+} from "@/entities/session/lib/outbox-sync";
 import type { EffortScale, LimbSide, SessionStatus } from "@/entities/session";
 
 export type SyncStatus = "pending" | "syncing" | "synced" | "failed";
@@ -29,6 +48,8 @@ export interface LocalLimitationRecord {
 }
 
 export type OutboxEntity =
+  | "exercises"
+  | "programs"
   | "workout_sessions"
   | "workout_sets"
   | "workout_templates"
@@ -273,7 +294,8 @@ export const STARTER_WORKOUT_TEMPLATES: StarterTemplateDefinition[] = [
 
 export class TrainingLocalDB extends Dexie {
   exercises!: Table<LocalExerciseRecord, string>;
-  templates!: Table<Record<string, unknown>, string>;
+  programs!: Table<LocalProgramRecord, string>;
+  templates!: Table<LocalWorkoutTemplateRecord, string>;
   sessions!: Table<LocalWorkoutSessionRecord, string>;
   sets!: Table<LocalWorkoutSetRecord, string>;
   limitations!: Table<LocalLimitationRecord, string>;
@@ -283,6 +305,15 @@ export class TrainingLocalDB extends Dexie {
     super(databaseName);
     this.version(1).stores({
       exercises: "id, slug, category, equipment, *primaryMuscles, *secondaryMuscles",
+      templates: "id, programId, folderName, updatedAt",
+      sessions: "id, status, startedAt, syncStatus",
+      sets: "id, sessionId, exerciseId, [exerciseId+performedAt], isWarmup, syncStatus",
+      limitations: "id, status, severity, targetType",
+      syncOutbox: "id, createdAt, entity",
+    });
+    this.version(2).stores({
+      exercises: "id, slug, category, equipment, *primaryMuscles, *secondaryMuscles",
+      programs: "id, category, isArchived, updatedAt",
       templates: "id, programId, folderName, updatedAt",
       sessions: "id, status, startedAt, syncStatus",
       sets: "id, sessionId, exerciseId, [exerciseId+performedAt], isWarmup, syncStatus",
@@ -778,4 +809,658 @@ export async function swapExerciseInActiveSessionOffline(
   });
 
   return updated;
+}
+
+export async function upsertProgramOffline(
+  db: TrainingLocalDB,
+  input: {
+    id?: string;
+    name: string;
+    description?: string | null;
+    category?: ProgramCategory;
+    durationWeeks?: number;
+    mesocycleCount?: number;
+    isArchived?: boolean;
+  },
+): Promise<{ program: LocalProgramRecord; mutation: OutboxMutation }> {
+  const nowIso = new Date().toISOString();
+  const id = input.id ?? crypto.randomUUID();
+  const mutationId = crypto.randomUUID();
+  const existing = await db.programs.get(id);
+
+  const record: LocalProgramRecord = {
+    id,
+    name: input.name.trim(),
+    description:
+      input.description !== undefined
+        ? (input.description?.trim() || null)
+        : (existing?.description ?? null),
+    category: input.category ?? existing?.category ?? "hypertrophy",
+    durationWeeks: Math.min(52, Math.max(1, input.durationWeeks ?? existing?.durationWeeks ?? 4)),
+    mesocycleCount: Math.min(12, Math.max(1, input.mesocycleCount ?? existing?.mesocycleCount ?? 1)),
+    isArchived: input.isArchived ?? existing?.isArchived ?? false,
+    createdAt: existing?.createdAt ?? nowIso,
+    updatedAt: nowIso,
+    clientMutationId: mutationId,
+    syncStatus: "pending",
+  };
+
+  const mutation: OutboxMutation = {
+    id: mutationId,
+    entity: "programs",
+    operation: "upsert",
+    payload: { ...record },
+    createdAt: Date.now(),
+    retryCount: 0,
+  };
+
+  await db.transaction("rw", db.programs, db.syncOutbox, async () => {
+    await db.programs.put(record);
+    await db.syncOutbox.put(mutation);
+  });
+
+  return { program: record, mutation };
+}
+
+export async function deleteProgramOffline(
+  db: TrainingLocalDB,
+  programId: string,
+): Promise<boolean> {
+  let deleted = false;
+  const nowIso = new Date().toISOString();
+
+  await db.transaction("rw", db.programs, db.templates, db.syncOutbox, async () => {
+    const existing = await db.programs.get(programId);
+    if (!existing) {
+      return;
+    }
+    const attachedTemplates = await db.templates
+      .where("programId")
+      .equals(programId)
+      .toArray();
+    for (const tpl of attachedTemplates) {
+      const detachMutId = crypto.randomUUID();
+      const detached: LocalWorkoutTemplateRecord = {
+        ...tpl,
+        programId: null,
+        updatedAt: nowIso,
+        clientMutationId: detachMutId,
+        syncStatus: "pending",
+      };
+      await db.templates.put(detached);
+      await db.syncOutbox.put({
+        id: detachMutId,
+        entity: "workout_templates",
+        operation: "upsert",
+        payload: { ...detached },
+        createdAt: Date.now(),
+        retryCount: 0,
+      });
+    }
+
+    await db.programs.delete(programId);
+    await db.syncOutbox.put({
+      id: crypto.randomUUID(),
+      entity: "programs",
+      operation: "delete",
+      payload: { id: programId },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+    deleted = true;
+  });
+
+  return deleted;
+}
+
+export async function upsertWorkoutTemplateOffline(
+  db: TrainingLocalDB,
+  input: {
+    id?: string;
+    programId?: string | null;
+    mesocycleIndex?: number;
+    microcycleWeek?: number;
+    dayIndex?: number;
+    folderName?: string | null;
+    name: string;
+    notes?: string | null;
+    exercises?: LocalTemplateExerciseItem[];
+  },
+): Promise<{ template: LocalWorkoutTemplateRecord; mutation: OutboxMutation }> {
+  const nowIso = new Date().toISOString();
+  const id = input.id ?? crypto.randomUUID();
+  const mutationId = crypto.randomUUID();
+  const existing = await db.templates.get(id);
+
+  const normalizedExercises = (input.exercises ?? existing?.exercises ?? []).map(
+    (item, idx) => ({
+      ...item,
+      id: item.id || crypto.randomUUID(),
+      orderIndex: idx + 1,
+      primaryMuscles: [...item.primaryMuscles],
+    }),
+  );
+
+  const record: LocalWorkoutTemplateRecord = {
+    id,
+    programId: input.programId !== undefined ? input.programId : (existing?.programId ?? null),
+    mesocycleIndex: Math.max(1, input.mesocycleIndex ?? existing?.mesocycleIndex ?? 1),
+    microcycleWeek: Math.max(1, input.microcycleWeek ?? existing?.microcycleWeek ?? 1),
+    dayIndex: Math.max(1, input.dayIndex ?? existing?.dayIndex ?? 1),
+    folderName:
+      input.folderName !== undefined
+        ? (input.folderName?.trim() || null)
+        : (existing?.folderName ?? null),
+    name: input.name.trim(),
+    notes:
+      input.notes !== undefined
+        ? (input.notes?.trim() || null)
+        : (existing?.notes ?? null),
+    exercises: normalizedExercises,
+    createdAt: existing?.createdAt ?? nowIso,
+    updatedAt: nowIso,
+    clientMutationId: mutationId,
+    syncStatus: "pending",
+  };
+
+  const mutation: OutboxMutation = {
+    id: mutationId,
+    entity: "workout_templates",
+    operation: "upsert",
+    payload: { ...record },
+    createdAt: Date.now(),
+    retryCount: 0,
+  };
+
+  await db.transaction("rw", db.templates, db.syncOutbox, async () => {
+    await db.templates.put(record);
+    await db.syncOutbox.put(mutation);
+  });
+
+  return { template: record, mutation };
+}
+
+/**
+ * Elimina únicamente la plantilla mutable (Nivel 1). Jamás altera sesiones ni series pasadas (INV-02).
+ */
+export async function deleteWorkoutTemplateOffline(
+  db: TrainingLocalDB,
+  templateId: string,
+): Promise<boolean> {
+  let deleted = false;
+
+  await db.transaction("rw", db.templates, db.syncOutbox, async () => {
+    const existing = await db.templates.get(templateId);
+    if (!existing) {
+      return;
+    }
+    await db.templates.delete(templateId);
+    await db.syncOutbox.put({
+      id: crypto.randomUUID(),
+      entity: "workout_templates",
+      operation: "delete",
+      payload: { id: templateId },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+    deleted = true;
+  });
+
+  return deleted;
+}
+
+export async function cloneProgramOffline(
+  db: TrainingLocalDB,
+  programId: string,
+  newName?: string,
+): Promise<{
+  program: LocalProgramRecord;
+  templates: LocalWorkoutTemplateRecord[];
+} | null> {
+  const sourceProgram = await db.programs.get(programId);
+  if (!sourceProgram) {
+    return null;
+  }
+  const sourceTemplates = await db.templates
+    .where("programId")
+    .equals(programId)
+    .toArray();
+  const cloned = buildClonedProgramGraph(sourceProgram, sourceTemplates, { newName });
+  const nowMs = Date.now();
+
+  await db.transaction("rw", db.programs, db.templates, db.syncOutbox, async () => {
+    await db.programs.put(cloned.program);
+    await db.syncOutbox.put({
+      id: cloned.program.clientMutationId,
+      entity: "programs",
+      operation: "upsert",
+      payload: { ...cloned.program },
+      createdAt: nowMs,
+      retryCount: 0,
+    });
+
+    for (const [idx, tpl] of cloned.templates.entries()) {
+      await db.templates.put(tpl);
+      await db.syncOutbox.put({
+        id: tpl.clientMutationId,
+        entity: "workout_templates",
+        operation: "upsert",
+        payload: { ...tpl },
+        createdAt: nowMs + idx + 1,
+        retryCount: 0,
+      });
+    }
+  });
+
+  return cloned;
+}
+
+export async function cloneWorkoutTemplateOffline(
+  db: TrainingLocalDB,
+  templateId: string,
+  overrides: {
+    programId?: string | null;
+    name?: string;
+    mesocycleIndex?: number;
+    microcycleWeek?: number;
+    dayIndex?: number;
+  } = {},
+): Promise<LocalWorkoutTemplateRecord | null> {
+  const source = await db.templates.get(templateId);
+  if (!source) {
+    return null;
+  }
+  const cloned = buildClonedTemplate(source, overrides);
+
+  await db.transaction("rw", db.templates, db.syncOutbox, async () => {
+    await db.templates.put(cloned);
+    await db.syncOutbox.put({
+      id: cloned.clientMutationId,
+      entity: "workout_templates",
+      operation: "upsert",
+      payload: { ...cloned },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+  });
+
+  return cloned;
+}
+
+export async function listProgramsWithTemplatesOffline(db: TrainingLocalDB): Promise<{
+  programs: LocalProgramRecord[];
+  templates: LocalWorkoutTemplateRecord[];
+  standaloneTemplates: LocalWorkoutTemplateRecord[];
+}> {
+  const [programs, templates] = await Promise.all([
+    db.programs.toArray(),
+    db.templates.toArray(),
+  ]);
+  programs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  templates.sort((a, b) => {
+    if (a.mesocycleIndex !== b.mesocycleIndex) {
+      return a.mesocycleIndex - b.mesocycleIndex;
+    }
+    if (a.microcycleWeek !== b.microcycleWeek) {
+      return a.microcycleWeek - b.microcycleWeek;
+    }
+    return a.dayIndex - b.dayIndex;
+  });
+
+  const programIds = new Set(programs.map((p) => p.id));
+  const standaloneTemplates = templates.filter(
+    (tpl) => !tpl.programId || !programIds.has(tpl.programId),
+  );
+
+  return { programs, templates, standaloneTemplates };
+}
+
+export async function seedStarterPeriodizedProgramOffline(
+  db: TrainingLocalDB,
+): Promise<{
+  program: LocalProgramRecord;
+  templates: LocalWorkoutTemplateRecord[];
+}> {
+  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const allExercises = await db.exercises.toArray();
+  const bySlug = new Map(allExercises.map((ex) => [ex.slug, ex]));
+
+  const programId = crypto.randomUUID();
+  const program: LocalProgramRecord = {
+    id: programId,
+    name: STARTER_PERIODIZED_PROGRAM.name,
+    description: STARTER_PERIODIZED_PROGRAM.description,
+    category: STARTER_PERIODIZED_PROGRAM.category,
+    durationWeeks: STARTER_PERIODIZED_PROGRAM.durationWeeks,
+    mesocycleCount: STARTER_PERIODIZED_PROGRAM.mesocycleCount,
+    isArchived: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    clientMutationId: crypto.randomUUID(),
+    syncStatus: "pending",
+  };
+
+  const templates: LocalWorkoutTemplateRecord[] = STARTER_PERIODIZED_PROGRAM.days.map(
+    (day) => {
+      const resolvedExercises: LocalTemplateExerciseItem[] = [];
+      for (const exDef of day.exercises) {
+        const match = bySlug.get(exDef.slug);
+        if (!match) {
+          continue;
+        }
+        resolvedExercises.push({
+          id: crypto.randomUUID(),
+          exerciseId: match.id,
+          slug: match.slug,
+          exerciseName: match.name,
+          equipment: match.equipment,
+          isUnilateral: Boolean(match.isUnilateral),
+          isBodyweight: Boolean(match.isBodyweight),
+          weightIncrementKg: match.weightIncrementKg ?? 2.5,
+          primaryMuscles: [...match.primaryMuscles],
+          orderIndex: resolvedExercises.length + 1,
+          supersetGroup: exDef.supersetGroup ?? null,
+          targetSets: exDef.targetSets,
+          repMin: exDef.repMin,
+          repMax: exDef.repMax,
+          targetRir: exDef.targetRir,
+          restSeconds: exDef.restSeconds,
+          firstLimbRestSeconds: exDef.firstLimbRestSeconds,
+          tempo: exDef.tempo ?? null,
+          progressionMode: exDef.progressionMode ?? "double",
+          notes: null,
+        });
+      }
+
+      return {
+        id: crypto.randomUUID(),
+        programId,
+        mesocycleIndex: day.mesocycleIndex,
+        microcycleWeek: day.microcycleWeek,
+        dayIndex: day.dayIndex,
+        folderName: STARTER_PERIODIZED_PROGRAM.name,
+        name: day.name,
+        notes: day.notes,
+        exercises: resolvedExercises,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        clientMutationId: crypto.randomUUID(),
+        syncStatus: "pending",
+      };
+    },
+  );
+
+  await db.transaction("rw", db.programs, db.templates, db.syncOutbox, async () => {
+    await db.programs.put(program);
+    await db.syncOutbox.put({
+      id: program.clientMutationId,
+      entity: "programs",
+      operation: "upsert",
+      payload: { ...program },
+      createdAt: nowMs,
+      retryCount: 0,
+    });
+    for (const [idx, tpl] of templates.entries()) {
+      await db.templates.put(tpl);
+      await db.syncOutbox.put({
+        id: tpl.clientMutationId,
+        entity: "workout_templates",
+        operation: "upsert",
+        payload: { ...tpl },
+        createdAt: nowMs + idx + 1,
+        retryCount: 0,
+      });
+    }
+  });
+
+  return { program, templates };
+}
+
+/**
+ * Crea una sesión activa a partir de una instantánea profunda de una plantilla (INV-02).
+ */
+export async function startSessionFromTemplateOffline(
+  db: TrainingLocalDB,
+  templateId: string,
+  startedAt?: string,
+): Promise<{ session: LocalWorkoutSessionRecord; mutation: OutboxMutation } | null> {
+  const template = await db.templates.get(templateId);
+  if (!template) {
+    return null;
+  }
+  const snapshot = toSessionSnapshotExercises(template.exercises);
+  return startWorkoutSessionOffline(db, {
+    name: template.name,
+    templateId: template.id,
+    exercises: snapshot,
+    startedAt,
+  });
+}
+
+/**
+ * Persiste atómicamente un plan de importación CSV (ejercicios personalizados,
+ * sesiones completadas, series normalizadas a kg y mutaciones Outbox).
+ */
+export async function commitCsvImportOffline(
+  db: TrainingLocalDB,
+  plan: CsvImportPlan,
+): Promise<{
+  customExercisesAdded: number;
+  sessionsAdded: number;
+  setsAdded: number;
+}> {
+  if (
+    plan.newCustomExercises.length === 0 &&
+    plan.sessionsToCreate.length === 0 &&
+    plan.setsToCreate.length === 0
+  ) {
+    return { customExercisesAdded: 0, sessionsAdded: 0, setsAdded: 0 };
+  }
+
+  const baseMs = Date.now();
+  let seq = 0;
+
+  await db.transaction(
+    "rw",
+    db.exercises,
+    db.sessions,
+    db.sets,
+    db.syncOutbox,
+    async () => {
+      if (plan.newCustomExercises.length > 0) {
+        await db.exercises.bulkPut(plan.newCustomExercises);
+        for (const ex of plan.newCustomExercises) {
+          seq += 1;
+          await db.syncOutbox.put({
+            id: crypto.randomUUID(),
+            entity: "exercises",
+            operation: "upsert",
+            payload: { ...ex },
+            createdAt: baseMs + seq,
+            retryCount: 0,
+          });
+        }
+      }
+
+      if (plan.sessionsToCreate.length > 0) {
+        await db.sessions.bulkPut(plan.sessionsToCreate);
+        for (const session of plan.sessionsToCreate) {
+          seq += 1;
+          await db.syncOutbox.put({
+            id: session.clientMutationId,
+            entity: "workout_sessions",
+            operation: "upsert",
+            payload: { ...session },
+            createdAt: baseMs + seq,
+            retryCount: 0,
+          });
+        }
+      }
+
+      if (plan.setsToCreate.length > 0) {
+        await db.sets.bulkPut(plan.setsToCreate);
+        for (const setItem of plan.setsToCreate) {
+          seq += 1;
+          await db.syncOutbox.put({
+            id: setItem.clientMutationId,
+            entity: "workout_sets",
+            operation: "upsert",
+            payload: { ...setItem },
+            createdAt: baseMs + seq,
+            retryCount: 0,
+          });
+        }
+      }
+    },
+  );
+
+  return {
+    customExercisesAdded: plan.newCustomExercises.length,
+    sessionsAdded: plan.sessionsToCreate.length,
+    setsAdded: plan.setsToCreate.length,
+  };
+}
+
+export async function exportAllUserDataOffline(
+  db: TrainingLocalDB,
+  preferences: Record<string, unknown>,
+): Promise<{
+  json: string;
+  csv: string;
+  counts: {
+    sessions: number;
+    sets: number;
+    programs: number;
+    templates: number;
+  };
+}> {
+  const [exercises, programs, templates, sessions, sets, limitations] =
+    await Promise.all([
+      db.exercises.toArray(),
+      db.programs.toArray(),
+      db.templates.toArray(),
+      db.sessions.toArray(),
+      db.sets.toArray(),
+      db.limitations.toArray(),
+    ]);
+
+  const customExercises = exercises.filter((ex) => Boolean(ex.ownerUserId));
+  const catalogById = new Map(exercises.map((ex) => [ex.id, ex]));
+
+  const json = serializeFullBackupJson({
+    exportedAt: new Date().toISOString(),
+    preferences,
+    customExercises,
+    programs,
+    templates,
+    sessions,
+    sets,
+    limitations,
+  });
+
+  const csv = serializeWorkoutSetsCsv(sessions, sets, catalogById);
+
+  return {
+    json,
+    csv,
+    counts: {
+      sessions: sessions.length,
+      sets: sets.length,
+      programs: programs.length,
+      templates: templates.length,
+    },
+  };
+}
+
+/**
+ * Reconcilia un lote de syncOutbox contra un transporte pluggable (p. ej. Supabase REST/RPC)
+ * preservando idempotencia por clientMutationId. Solo marca synced si la revisión local coincide.
+ */
+export async function drainOutboxWithTransport(
+  db: TrainingLocalDB,
+  transport: OutboxSyncTransport,
+  maxBatchSize = 50,
+): Promise<{ ackedCount: number; failedCount: number; remainingCount: number }> {
+  const pending = await db.syncOutbox.toArray();
+  if (pending.length === 0) {
+    return { ackedCount: 0, failedCount: 0, remainingCount: 0 };
+  }
+
+  const batch = prepareOutboxBatch(pending, maxBatchSize);
+  const byId = new Map(batch.map((m) => [m.id, m]));
+  const result = await transport.pushBatch(batch);
+
+  const ackedSet = new Set(result.ackedMutationIds);
+  const failedMap = new Map(result.failed.map((f) => [f.mutationId, f.error]));
+
+  await db.transaction(
+    "rw",
+    [
+      db.programs,
+      db.templates,
+      db.sessions,
+      db.sets,
+      db.limitations,
+      db.syncOutbox,
+    ],
+    async () => {
+      for (const mutationId of ackedSet) {
+        const mutation = byId.get(mutationId);
+        await db.syncOutbox.delete(mutationId);
+        if (!mutation || mutation.operation !== "upsert") {
+          continue;
+        }
+        const recordId =
+          typeof mutation.payload.id === "string" ? mutation.payload.id : null;
+        if (!recordId) {
+          continue;
+        }
+
+        if (mutation.entity === "programs") {
+          const rec = await db.programs.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.programs.put({ ...rec, syncStatus: "synced" });
+          }
+        } else if (mutation.entity === "workout_templates") {
+          const rec = await db.templates.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.templates.put({ ...rec, syncStatus: "synced" });
+          }
+        } else if (mutation.entity === "workout_sessions") {
+          const rec = await db.sessions.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.sessions.put({ ...rec, syncStatus: "synced" });
+          }
+        } else if (mutation.entity === "workout_sets") {
+          const rec = await db.sets.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.sets.put({ ...rec, syncStatus: "synced" });
+          }
+        } else if (mutation.entity === "training_limitations") {
+          const rec = await db.limitations.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.limitations.put({ ...rec, syncStatus: "synced" });
+          }
+        }
+      }
+
+      for (const [mutationId, errorMsg] of failedMap.entries()) {
+        const existing = await db.syncOutbox.get(mutationId);
+        if (existing) {
+          await db.syncOutbox.put({
+            ...existing,
+            retryCount: existing.retryCount + 1,
+            lastError: errorMsg,
+          });
+        }
+      }
+    },
+  );
+
+  return {
+    ackedCount: ackedSet.size,
+    failedCount: failedMap.size,
+    remainingCount: await db.syncOutbox.count(),
+  };
 }

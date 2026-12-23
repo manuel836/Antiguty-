@@ -36,6 +36,7 @@ import {
   searchExercisesOffline,
 } from "@/entities/exercise/lib/catalog-seed";
 import { evaluateExerciseLimitation } from "@/entities/limitation/lib/smart-swap";
+import type { LocalWorkoutTemplateRecord } from "@/entities/program/lib/program-hierarchy";
 import type { LimbSide } from "@/entities/session";
 import {
   adjustWallClockTimer,
@@ -64,9 +65,11 @@ import {
   getActiveWorkoutSession,
   getPreviousExerciseWorkingSets,
   listLimitationsOffline,
+  listProgramsWithTemplatesOffline,
   localDb,
   recordSetOfflineFirst,
   STARTER_WORKOUT_TEMPLATES,
+  startSessionFromTemplateOffline,
   startWorkoutSessionOffline,
   swapExerciseInActiveSessionOffline,
   upsertLimitationOffline,
@@ -177,6 +180,7 @@ export function WorkoutLogger() {
   const [activeLimitations, setActiveLimitations] = useState<LocalLimitationRecord[]>([]);
   const [swapSourceExercise, setSwapSourceExercise] =
     useState<LocalExerciseRecord | null>(null);
+  const [savedTemplates, setSavedTemplates] = useState<LocalWorkoutTemplateRecord[]>([]);
 
   const wakeLock = useScreenWakeLock(Boolean(session && prefs.keepScreenAwake));
 
@@ -210,16 +214,19 @@ export function WorkoutLogger() {
     const bootstrap = async () => {
       try {
         await ensureCatalogSeeded(localDb);
-        const [current, catalogList, limitationsList] = await Promise.all([
-          getActiveWorkoutSession(localDb),
-          localDb.exercises.toArray(),
-          listLimitationsOffline(localDb, { activeOnly: true }),
-        ]);
+        const [current, catalogList, limitationsList, programData] =
+          await Promise.all([
+            getActiveWorkoutSession(localDb),
+            localDb.exercises.toArray(),
+            listLimitationsOffline(localDb, { activeOnly: true }),
+            listProgramsWithTemplatesOffline(localDb),
+          ]);
         if (!active) {
           return;
         }
         setFullCatalog(catalogList);
         setActiveLimitations(limitationsList);
+        setSavedTemplates(programData.templates);
         if (current) {
           setSession(current.session);
           setSessionSets(current.sets);
@@ -383,6 +390,19 @@ export function WorkoutLogger() {
     setSession(created);
     setSessionSets([]);
     await loadPreviousForExercises(created.exercises, created.id);
+    notifyOutboxChanged();
+  };
+
+  const handleStartSavedTemplate = async (templateId: string) => {
+    setSummaryResult(null);
+    setErrorMessage(null);
+    const started = await startSessionFromTemplateOffline(localDb, templateId);
+    if (!started) {
+      return;
+    }
+    setSession(started.session);
+    setSessionSets([]);
+    await loadPreviousForExercises(started.session.exercises, started.session.id);
     notifyOutboxChanged();
   };
 
@@ -698,7 +718,7 @@ export function WorkoutLogger() {
               </code>
               .
             </p>
-            <div className="mt-5">
+            <div className="mt-5 flex flex-wrap gap-3">
               <Button
                 variant="primary"
                 size="lg"
@@ -709,8 +729,50 @@ export function WorkoutLogger() {
                 <Plus aria-hidden="true" className="h-4 w-4" />
                 Sesión vacía inmediata
               </Button>
+              <Link
+                href="/app/programs"
+                prefetch={false}
+                data-testid="go-to-programs-link"
+                className={buttonVariants({ variant: "secondary", size: "lg" })}
+              >
+                Gestionar programas
+              </Link>
             </div>
           </div>
+
+          {savedTemplates.length > 0 ? (
+            <div>
+              <h2 className="mb-3 text-base font-semibold text-foreground">
+                Tus programas y plantillas ({savedTemplates.length})
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {savedTemplates.slice(0, 8).map((tpl) => (
+                  <article
+                    key={tpl.id}
+                    className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4"
+                  >
+                    <div>
+                      <h3 className="text-base font-semibold text-foreground">
+                        {tpl.name}
+                      </h3>
+                      <p className="mt-1 font-mono text-xs text-muted">
+                        M{tpl.mesocycleIndex} · Sem {tpl.microcycleWeek} · Día{" "}
+                        {tpl.dayIndex} · {tpl.exercises.length} ejercicios
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      onClick={() => void handleStartSavedTemplate(tpl.id)}
+                      className="w-full"
+                    >
+                      <Dumbbell aria-hidden="true" className="h-4 w-4" />
+                      Entrenar
+                    </Button>
+                  </article>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div>
             <h2 className="mb-3 text-base font-semibold text-foreground">

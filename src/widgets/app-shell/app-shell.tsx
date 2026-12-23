@@ -12,7 +12,7 @@ import {
   LineChart,
   Settings,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { APP_NAME } from "@/shared/config/brand";
 import { getOutboxPendingCount, localDb } from "@/shared/db/local-db";
 import {
@@ -31,6 +31,26 @@ export function notifyOutboxChanged(): void {
   }
 }
 
+function subscribeOnlineStatus(callback: () => void): () => void {
+  if (typeof window === "undefined") {
+    return () => {};
+  }
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOnlineSnapshot(): boolean {
+  return typeof navigator !== "undefined" ? navigator.onLine : true;
+}
+
+function getOnlineServerSnapshot(): boolean {
+  return true;
+}
+
 const NAV_ITEMS = [
   { href: "/app", label: "Panel", icon: LayoutGrid },
   { href: "/app/workout", label: "Entrenar", icon: Dumbbell },
@@ -42,13 +62,14 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const prefs = useLocalPreferences();
-  const [isOnline, setIsOnline] = useState(true);
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineSnapshot,
+    getOnlineServerSnapshot,
+  );
   const [outboxCount, setOutboxCount] = useState(0);
 
   useEffect(() => {
-    const updateOnline = () => {
-      setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    };
     const refreshOutbox = async () => {
       try {
         const count = await getOutboxPendingCount(localDb);
@@ -58,16 +79,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     };
 
-    const syncId = window.setTimeout(updateOnline, 0);
-    window.addEventListener("online", updateOnline);
-    window.addEventListener("offline", updateOnline);
     void refreshOutbox();
     window.addEventListener(OUTBOX_EVENT, refreshOutbox);
 
     return () => {
-      window.clearTimeout(syncId);
-      window.removeEventListener("online", updateOnline);
-      window.removeEventListener("offline", updateOnline);
       window.removeEventListener(OUTBOX_EVENT, refreshOutbox);
     };
   }, [pathname]);

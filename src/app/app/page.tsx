@@ -92,6 +92,13 @@ export default function AppOverviewPage() {
             {activeSessionName ? "Continuar sesión activa" : "Iniciar entrenamiento"}
           </Link>
           <Link
+            href="/app/programs"
+            prefetch={false}
+            className={buttonVariants({ variant: "secondary", size: "lg" })}
+          >
+            Programas
+          </Link>
+          <Link
             href="/app/analytics"
             prefetch={false}
             className={buttonVariants({ variant: "secondary", size: "lg" })}
@@ -111,6 +118,13 @@ export default function AppOverviewPage() {
             className={buttonVariants({ variant: "subtle", size: "lg" })}
           >
             Lesiones y Smart Swap
+          </Link>
+          <Link
+            href="/calculators"
+            prefetch={false}
+            className={buttonVariants({ variant: "subtle", size: "lg" })}
+          >
+            Calculadoras 1RM
           </Link>
         </div>
       </section>
@@ -154,7 +168,7 @@ export default function AppOverviewPage() {
             className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent hover:underline"
           >
             <Settings aria-hidden="true" className="h-4 w-4" />
-            Preferencias
+            Datos y ajustes
           </Link>
         </article>
       </section>
@@ -163,10 +177,12 @@ export default function AppOverviewPage() {
         <div className="flex items-start gap-3">
           <Database aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
           <p>
-            Slices 1, 2 y 3 activos (registro offline, e1RM, <em>Net Progression</em>,
-            Doble Progresión, mapa muscular 2D y lesiones/<em>Smart Swap</em>). Siguientes
-            cortes: <strong>Slice 4</strong> (Supabase RLS y programas periodizados) y{" "}
-            <strong>Slice 5</strong> (importador CSV y calculadoras SEO).
+            Capacidades offline activas: registro de series, e1RM,{" "}
+            <em>Net Progression</em>, Doble Progresión, mapa muscular 2D,{" "}
+            <em>Smart Swap</em>, programas periodizados con clon inmutable (INV-02),
+            importador CSV Strong/Hevy, exportación JSON/CSV y calculadoras SEO. El
+            motor de reconciliación <code>syncOutbox</code> está listo para conectarse a
+            Supabase RLS al aportar credenciales.
           </p>
         </div>
       </div>

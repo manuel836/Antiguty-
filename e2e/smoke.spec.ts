@@ -3,9 +3,11 @@ import { expect, test } from "@playwright/test";
 
 const ROUTES = [
   "/",
+  "/calculators",
   "/design",
   "/app",
   "/app/workout",
+  "/app/programs",
   "/app/analytics",
   "/app/muscles",
   "/app/limitations",

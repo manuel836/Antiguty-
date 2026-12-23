@@ -9,6 +9,7 @@ import {
   useLocalPreferences,
   type LocalUserPreferences,
 } from "@/shared/lib/preferences";
+import { DataPortabilityPanel } from "@/features/data-portability/data-portability-panel";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
@@ -209,6 +210,8 @@ export default function SettingsPage() {
           </label>
         </div>
       </section>
+
+      <DataPortabilityPanel />
 
       <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}

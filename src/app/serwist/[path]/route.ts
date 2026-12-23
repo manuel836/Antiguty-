@@ -12,10 +12,12 @@ const revision =
 
 const PRECACHE_ROUTES = [
   "/",
+  "/calculators",
   "/design",
   "/~offline",
   "/app",
   "/app/workout",
+  "/app/programs",
   "/app/analytics",
   "/app/muscles",
   "/app/limitations",
