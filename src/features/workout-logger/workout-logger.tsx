@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -181,6 +181,8 @@ export function WorkoutLogger() {
   const [swapSourceExercise, setSwapSourceExercise] =
     useState<LocalExerciseRecord | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<LocalWorkoutTemplateRecord[]>([]);
+  const inFlightExercisesRef = useRef<Set<string>>(new Set());
+  const sessionTransitionRef = useRef(false);
 
   const wakeLock = useScreenWakeLock(Boolean(session && prefs.keepScreenAwake));
 
@@ -338,72 +340,96 @@ export function WorkoutLogger() {
   };
 
   const handleStartEmpty = async () => {
-    setSummaryResult(null);
-    setErrorMessage(null);
-    const { session: created } = await startWorkoutSessionOffline(localDb, {
-      name: "Sesión libre",
-      exercises: [],
-    });
-    setSession(created);
-    setSessionSets([]);
-    setPreviousByExercise({});
-    notifyOutboxChanged();
+    if (sessionTransitionRef.current) {
+      return;
+    }
+    sessionTransitionRef.current = true;
+    try {
+      setSummaryResult(null);
+      setErrorMessage(null);
+      const { session: created } = await startWorkoutSessionOffline(localDb, {
+        name: "Sesión libre",
+        exercises: [],
+      });
+      setSession(created);
+      setSessionSets([]);
+      setPreviousByExercise({});
+      notifyOutboxChanged();
+    } finally {
+      sessionTransitionRef.current = false;
+    }
   };
 
   const handleStartTemplate = async (template: StarterTemplateDefinition) => {
-    setSummaryResult(null);
-    setErrorMessage(null);
-    await ensureCatalogSeeded(localDb);
-    const allExercises = await localDb.exercises.toArray();
-    const bySlug = new Map(allExercises.map((ex) => [ex.slug, ex]));
-
-    const items: LocalSessionExerciseItem[] = [];
-    for (const def of template.exercises) {
-      const match = bySlug.get(def.slug);
-      if (!match) {
-        continue;
-      }
-      items.push({
-        exerciseId: match.id,
-        slug: match.slug,
-        exerciseName: match.name,
-        equipment: match.equipment,
-        isUnilateral: Boolean(match.isUnilateral),
-        isBodyweight: Boolean(match.isBodyweight),
-        weightIncrementKg: match.weightIncrementKg ?? 2.5,
-        primaryMuscles: match.primaryMuscles,
-        orderIndex: items.length + 1,
-        targetSets: def.targetSets,
-        repMin: def.repMin,
-        repMax: def.repMax,
-        targetRir: def.targetRir,
-        restSeconds: def.restSeconds,
-        firstLimbRestSeconds: def.firstLimbRestSeconds,
-      });
+    if (sessionTransitionRef.current) {
+      return;
     }
+    sessionTransitionRef.current = true;
+    try {
+      setSummaryResult(null);
+      setErrorMessage(null);
+      await ensureCatalogSeeded(localDb);
+      const allExercises = await localDb.exercises.toArray();
+      const bySlug = new Map(allExercises.map((ex) => [ex.slug, ex]));
 
-    const { session: created } = await startWorkoutSessionOffline(localDb, {
-      name: template.name,
-      templateId: template.id,
-      exercises: items,
-    });
-    setSession(created);
-    setSessionSets([]);
-    await loadPreviousForExercises(created.exercises, created.id);
-    notifyOutboxChanged();
+      const items: LocalSessionExerciseItem[] = [];
+      for (const def of template.exercises) {
+        const match = bySlug.get(def.slug);
+        if (!match) {
+          continue;
+        }
+        items.push({
+          exerciseId: match.id,
+          slug: match.slug,
+          exerciseName: match.name,
+          equipment: match.equipment,
+          isUnilateral: Boolean(match.isUnilateral),
+          isBodyweight: Boolean(match.isBodyweight),
+          weightIncrementKg: match.weightIncrementKg ?? 2.5,
+          primaryMuscles: match.primaryMuscles,
+          orderIndex: items.length + 1,
+          targetSets: def.targetSets,
+          repMin: def.repMin,
+          repMax: def.repMax,
+          targetRir: def.targetRir,
+          restSeconds: def.restSeconds,
+          firstLimbRestSeconds: def.firstLimbRestSeconds,
+        });
+      }
+
+      const { session: created } = await startWorkoutSessionOffline(localDb, {
+        name: template.name,
+        templateId: template.id,
+        exercises: items,
+      });
+      setSession(created);
+      setSessionSets([]);
+      await loadPreviousForExercises(created.exercises, created.id);
+      notifyOutboxChanged();
+    } finally {
+      sessionTransitionRef.current = false;
+    }
   };
 
   const handleStartSavedTemplate = async (templateId: string) => {
-    setSummaryResult(null);
-    setErrorMessage(null);
-    const started = await startSessionFromTemplateOffline(localDb, templateId);
-    if (!started) {
+    if (sessionTransitionRef.current) {
       return;
     }
-    setSession(started.session);
-    setSessionSets([]);
-    await loadPreviousForExercises(started.session.exercises, started.session.id);
-    notifyOutboxChanged();
+    sessionTransitionRef.current = true;
+    try {
+      setSummaryResult(null);
+      setErrorMessage(null);
+      const started = await startSessionFromTemplateOffline(localDb, templateId);
+      if (!started) {
+        return;
+      }
+      setSession(started.session);
+      setSessionSets([]);
+      await loadPreviousForExercises(started.session.exercises, started.session.id);
+      notifyOutboxChanged();
+    } finally {
+      sessionTransitionRef.current = false;
+    }
   };
 
   const handleAddExercise = async (record: LocalExerciseRecord) => {
@@ -469,77 +495,82 @@ export function WorkoutLogger() {
   };
 
   const handleConfirmSet = async (exercise: LocalSessionExerciseItem) => {
-    if (!session) {
+    if (!session || inFlightExercisesRef.current.has(exercise.exerciseId)) {
       return;
     }
-    const draft = getDraft(exercise);
-    const parsed = parseSetDraftToKg(draft, prefs.weightUnit, prefs.effortScale);
-    const exerciseSets = sessionSets.filter(
-      (s) => s.exerciseId === exercise.exerciseId,
-    );
-    const limbSide: LimbSide = exercise.isUnilateral ? draft.limbSide : "both";
-    const sameTypeAndLimbCount = exerciseSets.filter(
-      (s) => s.isWarmup === draft.isWarmup && s.limbSide === limbSide,
-    ).length;
-    const setNumber = sameTypeAndLimbCount + 1;
+    inFlightExercisesRef.current.add(exercise.exerciseId);
+    try {
+      const draft = getDraft(exercise);
+      const parsed = parseSetDraftToKg(draft, prefs.weightUnit, prefs.effortScale);
+      const exerciseSets = sessionSets.filter(
+        (s) => s.exerciseId === exercise.exerciseId,
+      );
+      const limbSide: LimbSide = exercise.isUnilateral ? draft.limbSide : "both";
+      const sameTypeAndLimbCount = exerciseSets.filter(
+        (s) => s.isWarmup === draft.isWarmup && s.limbSide === limbSide,
+      ).length;
+      const setNumber = sameTypeAndLimbCount + 1;
 
-    const oppositeLimbCompletedForSet = exercise.isUnilateral
-      ? exerciseSets.some(
-          (s) =>
-            !s.isWarmup &&
-            s.setNumber === setNumber &&
-            s.limbSide === (limbSide === "left" ? "right" : "left"),
-        )
-      : true;
+      const oppositeLimbCompletedForSet = exercise.isUnilateral
+        ? exerciseSets.some(
+            (s) =>
+              !s.isWarmup &&
+              s.setNumber === setNumber &&
+              s.limbSide === (limbSide === "left" ? "right" : "left"),
+          )
+        : true;
 
-    const { set: saved } = await recordSetOfflineFirst(localDb, {
-      sessionId: session.id,
-      exerciseId: exercise.exerciseId,
-      exerciseOrder: exercise.orderIndex,
-      setNumber,
-      isWarmup: draft.isWarmup,
-      limbSide,
-      weightKg: parsed.weightKg,
-      reps: parsed.reps,
-      effortScale: parsed.effortScale,
-      effortValue: parsed.effortValue,
-      reachedFailure: parsed.reachedFailure,
-    });
+      const { set: saved } = await recordSetOfflineFirst(localDb, {
+        sessionId: session.id,
+        exerciseId: exercise.exerciseId,
+        exerciseOrder: exercise.orderIndex,
+        setNumber,
+        isWarmup: draft.isWarmup,
+        limbSide,
+        weightKg: parsed.weightKg,
+        reps: parsed.reps,
+        effortScale: parsed.effortScale,
+        effortValue: parsed.effortValue,
+        reachedFailure: parsed.reachedFailure,
+      });
 
-    setSessionSets((prev) => [...prev, saved]);
-    notifyOutboxChanged();
+      setSessionSets((prev) => [...prev, saved]);
+      notifyOutboxChanged();
 
-    const resolution = resolveRestTimerDuration({
-      isWarmup: draft.isWarmup,
-      isUnilateral: exercise.isUnilateral,
-      limbSide,
-      oppositeLimbCompletedForSet,
-      warmupRestSeconds: prefs.warmupRestSeconds,
-      firstLimbRestSeconds: exercise.firstLimbRestSeconds,
-      defaultUnilateralRestSeconds: prefs.defaultUnilateralRestSeconds,
-      exerciseTargetRestSeconds: exercise.restSeconds,
-      userDefaultRestSeconds: prefs.defaultRestSeconds,
-    });
-    setTimer(
-      startWallClockTimer({
-        durationSeconds: resolution.durationSeconds,
-        reason: resolution.reason,
-        exerciseName: exercise.exerciseName,
-      }),
-    );
+      const resolution = resolveRestTimerDuration({
+        isWarmup: draft.isWarmup,
+        isUnilateral: exercise.isUnilateral,
+        limbSide,
+        oppositeLimbCompletedForSet,
+        warmupRestSeconds: prefs.warmupRestSeconds,
+        firstLimbRestSeconds: exercise.firstLimbRestSeconds,
+        defaultUnilateralRestSeconds: prefs.defaultUnilateralRestSeconds,
+        exerciseTargetRestSeconds: exercise.restSeconds,
+        userDefaultRestSeconds: prefs.defaultRestSeconds,
+      });
+      setTimer(
+        startWallClockTimer({
+          durationSeconds: resolution.durationSeconds,
+          reason: resolution.reason,
+          exerciseName: exercise.exerciseName,
+        }),
+      );
 
-    const nextLimb: LimbSide = exercise.isUnilateral
-      ? limbSide === "left"
-        ? "right"
-        : "left"
-      : "both";
-    updateDraft(exercise, {
-      weightInput: "",
-      repsInput: "",
-      effortInput: "",
-      reachedFailure: false,
-      limbSide: nextLimb,
-    });
+      const nextLimb: LimbSide = exercise.isUnilateral
+        ? limbSide === "left"
+          ? "right"
+          : "left"
+        : "both";
+      updateDraft(exercise, {
+        weightInput: "",
+        repsInput: "",
+        effortInput: "",
+        reachedFailure: false,
+        limbSide: nextLimb,
+      });
+    } finally {
+      inFlightExercisesRef.current.delete(exercise.exerciseId);
+    }
   };
 
   const handleDeleteSet = async (setId: string) => {
@@ -551,40 +582,45 @@ export function WorkoutLogger() {
   };
 
   const handleFinishSession = async () => {
-    if (!session) {
+    if (!session || sessionTransitionRef.current) {
       return;
     }
-    const summary = summarizeSessionSets(sessionSets);
-    const sessionName = session.templateSnapshotName;
-    const progressionBreakdowns = session.exercises
-      .map((ex) => {
-        const current = sessionSets.filter((s) => s.exerciseId === ex.exerciseId);
-        const previous = previousByExercise[ex.exerciseId] ?? [];
-        if (current.length === 0 || previous.length === 0) {
-          return null;
-        }
-        const res = calculateExerciseNetProgression(current, previous);
-        return res.pairs.length > 0 ? res.breakdown : null;
-      })
-      .filter((b): b is NetProgressionBreakdown => b !== null);
+    sessionTransitionRef.current = true;
+    try {
+      const summary = summarizeSessionSets(sessionSets);
+      const sessionName = session.templateSnapshotName;
+      const progressionBreakdowns = session.exercises
+        .map((ex) => {
+          const current = sessionSets.filter((s) => s.exerciseId === ex.exerciseId);
+          const previous = previousByExercise[ex.exerciseId] ?? [];
+          if (current.length === 0 || previous.length === 0) {
+            return null;
+          }
+          const res = calculateExerciseNetProgression(current, previous);
+          return res.pairs.length > 0 ? res.breakdown : null;
+        })
+        .filter((b): b is NetProgressionBreakdown => b !== null);
 
-    const netProgression =
-      progressionBreakdowns.length > 0
-        ? calculateSessionNetProgression(progressionBreakdowns)
-        : null;
-    const peak = findPeakE1rm(sessionSets, { formula: prefs.e1rmFormula });
+      const netProgression =
+        progressionBreakdowns.length > 0
+          ? calculateSessionNetProgression(progressionBreakdowns)
+          : null;
+      const peak = findPeakE1rm(sessionSets, { formula: prefs.e1rmFormula });
 
-    await completeWorkoutSessionOffline(localDb, session.id);
-    notifyOutboxChanged();
-    setTimer(null);
-    setSession(null);
-    setSessionSets([]);
-    setSummaryResult({
-      sessionName,
-      summary,
-      netProgression,
-      peakE1rmKg: peak?.e1rmKg ?? null,
-    });
+      await completeWorkoutSessionOffline(localDb, session.id);
+      notifyOutboxChanged();
+      setTimer(null);
+      setSession(null);
+      setSessionSets([]);
+      setSummaryResult({
+        sessionName,
+        summary,
+        netProgression,
+        peakE1rmKg: peak?.e1rmKg ?? null,
+      });
+    } finally {
+      sessionTransitionRef.current = false;
+    }
   };
 
   const activeSummary = useMemo(
@@ -930,7 +966,7 @@ export function WorkoutLogger() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h2 className="text-base font-semibold text-foreground">
+                        <h2 className="wrap-break-word text-base font-semibold text-foreground">
                           {exercise.exerciseName}
                         </h2>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">

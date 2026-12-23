@@ -13,6 +13,8 @@ const revision =
 const PRECACHE_ROUTES = [
   "/",
   "/calculators",
+  "/privacy",
+  "/terms",
   "/design",
   "/~offline",
   "/app",

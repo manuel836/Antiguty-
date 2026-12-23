@@ -1,0 +1,16 @@
+{
+  "avoid": ["Tracked", "Tracked Pro", "Stay in the green"],
+  "app_store": {
+    "name": "IronLedger: Fuerza Offline",
+    "subtitle": "Series, 1RM y sobrecarga",
+    "promotional_text": "Registra series en el gimnasio sin señal, calcula e1RM con tope de precisión de 12 reps y consulta tu mapa muscular 2D desde el primer día.",
+    "description": "IronLedger es una aplicación de fuerza e hipertrofia pensada para atletas autodidactas que entrenan con una mano en el gimnasio y no quieren depender de la cobertura móvil.\n\nLo que incluye:\n- Registro rápido offline-first en dispositivo con autorrelleno no destructivo y soporte unilateral izquierdo/derecho independiente.\n- Temporizador de descanso sin deriva con cascada de 5 prioridades (calentamiento, primera extremidad, ejercicio, global y respaldo de 180 s).\n- Motor determinista de progresión: e1RM (Epley, Brzycki, Lander y media conservadora) ajustado por RIR/RPE con límite en 12 reps efectivas, Progresión Neta y Doble Progresión local.\n- Analítica muscular 2D ponderada (1.0 primario y 0.5 secundario) con frecuencia semanal deduplicada.\n- Gestión de lesiones y limitaciones (evitar o precaución) con advertencias no bloqueantes y reemplazos ordenados que etiquetan datos incompletos como cobertura desconocida.\n- Programas periodizados (programa, mesociclo, microciclo y día) con clonado inmutable que nunca altera el historial pasado.\n- Importador CSV compatible con Strong y Hevy normalizado a kg y exportación completa JSON/CSV propiedad del usuario.\n\nAviso informativo: IronLedger es una herramienta de registro y seguimiento. No ofrece consejo, diagnóstico ni tratamiento médico.",
+    "keywords": "hipertrofia,progresion,rutina,gym,volumen,lesiones,musculos,rir,rpe,csv,barras,pesas",
+    "whats_new": "Lanzamiento inicial offline-first con registro de series, e1RM, mapa muscular 2D, Smart Swap, programas periodizados, importador CSV y calculadoras."
+  },
+  "google_play": {
+    "title": "IronLedger: Fuerza Offline",
+    "short_description": "Registra entrenamientos sin señal, estima tu 1RM y planifica mesociclos.",
+    "full_description": "IronLedger es un diario de entrenamiento de fuerza e hipertrofia diseñado para operar incluso en modo avión.\n\nCapacidades principales:\n- Persistencia local prioritaria con autorrelleno de la sesión previa sin sobrescribir lo que ya escribiste.\n- Exclusión estricta de series de calentamiento en volumen, marcas personales y analítica.\n- Estimación de 1RM (Epley, Brzycki, Lander), Progresión Neta y sugerencias locales de Doble Progresión.\n- Mapa muscular 2D frontal y posterior ponderado (1.0 primario / 0.5 secundario) navegable por teclado.\n- Limitaciones físicas con alertas no bloqueantes y cambio rápido de ejercicio (Smart Swap).\n- Programas periodizados con instantáneas independientes que protegen tu historial.\n- Importación CSV desde Strong o Hevy normalizada a kilogramos y exportación abierta JSON/CSV.\n\nAviso informativo: herramienta de seguimiento personal; no constituye consejo ni diagnóstico médico."
+  }
+}

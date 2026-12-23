@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { ensureCatalogSeeded } from "@/entities/exercise/lib/catalog-seed";
 import {
@@ -41,6 +41,7 @@ export function DataPortabilityPanel() {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const importingRef = useRef(false);
 
   const buildPreview = async (csvContent: string, unit: WeightUnit) => {
     setErrorMsg(null);
@@ -82,9 +83,10 @@ export function DataPortabilityPanel() {
   };
 
   const handleConfirmImport = async () => {
-    if (!previewPlan || previewPlan.totalSetRows === 0) {
+    if (importingRef.current || !previewPlan || previewPlan.totalSetRows === 0) {
       return;
     }
+    importingRef.current = true;
     try {
       const res = await commitCsvImportOffline(localDb, previewPlan);
       notifyOutboxChanged();
@@ -100,6 +102,8 @@ export function DataPortabilityPanel() {
           ? err.message
           : "No se pudo guardar la importación en IndexedDB.",
       );
+    } finally {
+      importingRef.current = false;
     }
   };
 

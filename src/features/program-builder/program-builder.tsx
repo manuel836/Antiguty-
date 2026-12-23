@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Copy,
   Dumbbell,
@@ -59,6 +59,7 @@ export function ProgramBuilder() {
     LocalWorkoutTemplateRecord[]
   >([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const busyActionRef = useRef(false);
 
   // Create program form
   const [programName, setProgramName] = useState("");
@@ -141,59 +142,85 @@ export function ProgramBuilder() {
   }, [pickerTemplate, pickerQuery]);
 
   const handleSeedStarter = async () => {
-    await ensureCatalogSeeded(localDb);
-    await seedStarterPeriodizedProgramOffline(localDb);
-    await reloadAll();
-    notifyOutboxChanged();
-    showNotice("Programa base de 4 semanas creado offline.");
+    if (busyActionRef.current) {
+      return;
+    }
+    busyActionRef.current = true;
+    try {
+      await ensureCatalogSeeded(localDb);
+      await seedStarterPeriodizedProgramOffline(localDb);
+      await reloadAll();
+      notifyOutboxChanged();
+      showNotice("Programa base de 4 semanas creado offline.");
+    } finally {
+      busyActionRef.current = false;
+    }
   };
 
   const handleCreateProgram = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!programName.trim()) {
+    if (busyActionRef.current || !programName.trim()) {
       return;
     }
-    const { program } = await upsertProgramOffline(localDb, {
-      name: programName,
-      category: programCategory,
-      durationWeeks: Number(durationWeeks) || 4,
-      mesocycleCount: 1,
-    });
-    await upsertWorkoutTemplateOffline(localDb, {
-      programId: program.id,
-      mesocycleIndex: 1,
-      microcycleWeek: 1,
-      dayIndex: 1,
-      name: `${program.name} · Día 1`,
-      exercises: [],
-    });
-    setProgramName("");
-    await reloadAll();
-    notifyOutboxChanged();
-    showNotice("Programa creado con Día 1 listo para editar.");
+    busyActionRef.current = true;
+    try {
+      const { program } = await upsertProgramOffline(localDb, {
+        name: programName,
+        category: programCategory,
+        durationWeeks: Number(durationWeeks) || 4,
+        mesocycleCount: 1,
+      });
+      await upsertWorkoutTemplateOffline(localDb, {
+        programId: program.id,
+        mesocycleIndex: 1,
+        microcycleWeek: 1,
+        dayIndex: 1,
+        name: `${program.name} · Día 1`,
+        exercises: [],
+      });
+      setProgramName("");
+      await reloadAll();
+      notifyOutboxChanged();
+      showNotice("Programa creado con Día 1 listo para editar.");
+    } finally {
+      busyActionRef.current = false;
+    }
   };
 
   const handleCreateStandaloneTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!standaloneName.trim()) {
+    if (busyActionRef.current || !standaloneName.trim()) {
       return;
     }
-    await upsertWorkoutTemplateOffline(localDb, {
-      programId: null,
-      name: standaloneName,
-      exercises: [],
-    });
-    setStandaloneName("");
-    await reloadAll();
-    notifyOutboxChanged();
-    showNotice("Plantilla independiente creada.");
+    busyActionRef.current = true;
+    try {
+      await upsertWorkoutTemplateOffline(localDb, {
+        programId: null,
+        name: standaloneName,
+        exercises: [],
+      });
+      setStandaloneName("");
+      await reloadAll();
+      notifyOutboxChanged();
+      showNotice("Plantilla independiente creada.");
+    } finally {
+      busyActionRef.current = false;
+    }
   };
 
   const handleCloneProgram = async (programId: string) => {
-    await cloneProgramOffline(localDb, programId);
-    await reloadAll();
-    notifyOutboxChanged();
-    showNotice("Programa clonado con UUIDs independientes (INV-02).");
+    if (busyActionRef.current) {
+      return;
+    }
+    busyActionRef.current = true;
+    try {
+      await cloneProgramOffline(localDb, programId);
+      await reloadAll();
+      notifyOutboxChanged();
+      showNotice("Programa clonado con UUIDs independientes (INV-02).");
+    } finally {
+      busyActionRef.current = false;
+    }
   };
 
   const handleDeleteProgram = async (programId: string) => {
@@ -288,12 +315,20 @@ export function ProgramBuilder() {
   };
 
   const handleStartDay = async (templateId: string) => {
-    const started = await startSessionFromTemplateOffline(localDb, templateId);
-    if (!started) {
+    if (busyActionRef.current) {
       return;
     }
-    notifyOutboxChanged();
-    router.push("/app/workout");
+    busyActionRef.current = true;
+    try {
+      const started = await startSessionFromTemplateOffline(localDb, templateId);
+      if (!started) {
+        return;
+      }
+      notifyOutboxChanged();
+      router.push("/app/workout");
+    } finally {
+      busyActionRef.current = false;
+    }
   };
 
   const renderTemplateCard = (tpl: LocalWorkoutTemplateRecord) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dumbbell, Plus, Trash2 } from "lucide-react";
 import type {
   LimitationSeverity,
@@ -38,6 +38,7 @@ export function LimitationsManager() {
   const [targetType, setTargetType] = useState<LimitationTargetType>("joint");
   const [targetValue, setTargetValue] = useState("shoulder");
   const [notes, setNotes] = useState("");
+  const submittingRef = useRef(false);
 
   const reload = async () => {
     const list = await listLimitationsOffline(localDb);
@@ -62,20 +63,25 @@ export function LimitationsManager() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !targetValue.trim()) {
+    if (submittingRef.current || !title.trim() || !targetValue.trim()) {
       return;
     }
-    await upsertLimitationOffline(localDb, {
-      title,
-      severity,
-      targetType,
-      targetValue,
-      notes,
-    });
-    notifyOutboxChanged();
-    setTitle("");
-    setNotes("");
-    await reload();
+    submittingRef.current = true;
+    try {
+      await upsertLimitationOffline(localDb, {
+        title,
+        severity,
+        targetType,
+        targetValue,
+        notes,
+      });
+      notifyOutboxChanged();
+      setTitle("");
+      setNotes("");
+      await reload();
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const handleStatusChange = async (id: string, status: LimitationStatus) => {
