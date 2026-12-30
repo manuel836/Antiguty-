@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Dumbbell,
   Eye,
@@ -20,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import type { NetProgressionBreakdown } from "@/entities/analytics";
+import { splitBodyweightLoad } from "@/entities/analytics/lib/body-metrics";
 import { computeDoubleProgressionSuggestion } from "@/entities/analytics/lib/double-progression";
 import { findPeakE1rm } from "@/entities/analytics/lib/e1rm";
 import {
@@ -36,6 +39,12 @@ import {
   searchExercisesOffline,
 } from "@/entities/exercise/lib/catalog-seed";
 import { evaluateExerciseLimitation } from "@/entities/limitation/lib/smart-swap";
+import {
+  evaluateSessionReadiness,
+  READINESS_STATUS_LABELS,
+  REFLECTION_NOTES_MAX_LENGTH,
+  type ReadinessStatus,
+} from "@/entities/program/lib/coaching-local";
 import type { LocalWorkoutTemplateRecord } from "@/entities/program/lib/program-hierarchy";
 import type { LimbSide } from "@/entities/session";
 import {
@@ -63,6 +72,7 @@ import {
   completeWorkoutSessionOffline,
   deleteSetOfflineFirst,
   getActiveWorkoutSession,
+  getLatestBodyweightKgOffline,
   getPreviousExerciseWorkingSets,
   listLimitationsOffline,
   listProgramsWithTemplatesOffline,
@@ -72,6 +82,7 @@ import {
   startSessionFromTemplateOffline,
   startWorkoutSessionOffline,
   swapExerciseInActiveSessionOffline,
+  updateSessionReadinessOffline,
   upsertLimitationOffline,
   type LocalExerciseRecord,
   type LocalLimitationRecord,
@@ -150,6 +161,32 @@ function getNetProgressionBadgeMeta(score: number): {
   return { tone: "neutral", symbol: "0 =", icon: "auto" };
 }
 
+interface ReadinessDraft {
+  sleep: string;
+  energy: string;
+  soreness: string;
+  notes: string;
+}
+
+function readinessTone(
+  status: ReadinessStatus,
+): "positive" | "warning" | "danger" | "neutral" {
+  if (status === "optimal") {
+    return "positive";
+  }
+  if (status === "moderate") {
+    return "warning";
+  }
+  if (status === "high_fatigue") {
+    return "danger";
+  }
+  return "neutral";
+}
+
+function parseOptionalReadiness(raw: string): number | null {
+  return raw === "" ? null : Number(raw);
+}
+
 export function WorkoutLogger() {
   const prefs = useLocalPreferences();
   const [loading, setLoading] = useState(true);
@@ -168,6 +205,15 @@ export function WorkoutLogger() {
     peakE1rmKg: number | null;
   } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [latestBodyweightKg, setLatestBodyweightKg] = useState<number | null>(null);
+  const [readinessOpen, setReadinessOpen] = useState(false);
+  const [readinessDrafts, setReadinessDrafts] = useState<Record<string, ReadinessDraft>>({});
+  const [readinessFeedback, setReadinessFeedback] = useState<{
+    sessionId: string;
+    text: string;
+    isError: boolean;
+  } | null>(null);
+  const readinessLockRef = useRef(false);
 
   // Catalog picker modal state
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -216,12 +262,13 @@ export function WorkoutLogger() {
     const bootstrap = async () => {
       try {
         await ensureCatalogSeeded(localDb);
-        const [current, catalogList, limitationsList, programData] =
+        const [current, catalogList, limitationsList, programData, latestBw] =
           await Promise.all([
             getActiveWorkoutSession(localDb),
             localDb.exercises.toArray(),
             listLimitationsOffline(localDb, { activeOnly: true }),
             listProgramsWithTemplatesOffline(localDb),
+            getLatestBodyweightKgOffline(localDb),
           ]);
         if (!active) {
           return;
@@ -229,6 +276,7 @@ export function WorkoutLogger() {
         setFullCatalog(catalogList);
         setActiveLimitations(limitationsList);
         setSavedTemplates(programData.templates);
+        setLatestBodyweightKg(latestBw);
         if (current) {
           setSession(current.session);
           setSessionSets(current.sets);
@@ -502,6 +550,10 @@ export function WorkoutLogger() {
     try {
       const draft = getDraft(exercise);
       const parsed = parseSetDraftToKg(draft, prefs.weightUnit, prefs.effortScale);
+      const { weightKg, addedBodyweightKg } = splitBodyweightLoad({
+        isBodyweight: Boolean(exercise.isBodyweight),
+        loadKg: parsed.weightKg,
+      });
       const exerciseSets = sessionSets.filter(
         (s) => s.exerciseId === exercise.exerciseId,
       );
@@ -527,7 +579,8 @@ export function WorkoutLogger() {
         setNumber,
         isWarmup: draft.isWarmup,
         limbSide,
-        weightKg: parsed.weightKg,
+        weightKg,
+        addedBodyweightKg,
         reps: parsed.reps,
         effortScale: parsed.effortScale,
         effortValue: parsed.effortValue,
@@ -581,6 +634,69 @@ export function WorkoutLogger() {
     }
   };
 
+  const currentReadinessDraft: ReadinessDraft = session
+    ? (readinessDrafts[session.id] ?? {
+        sleep: session.readinessSleep?.toString() ?? "",
+        energy: session.readinessEnergy?.toString() ?? "",
+        soreness: session.readinessSoreness?.toString() ?? "",
+        notes: session.reflectionNotes ?? "",
+      })
+    : { sleep: "", energy: "", soreness: "", notes: "" };
+
+  const currentReadinessEval = evaluateSessionReadiness({
+    sleep: session?.readinessSleep ?? null,
+    energy: session?.readinessEnergy ?? null,
+    soreness: session?.readinessSoreness ?? null,
+  });
+
+  const updateReadinessDraft = (patch: Partial<ReadinessDraft>) => {
+    if (!session) {
+      return;
+    }
+    setReadinessDrafts((prev) => ({
+      ...prev,
+      [session.id]: { ...currentReadinessDraft, ...patch },
+    }));
+  };
+
+  const handleSaveReadiness = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!session || readinessLockRef.current) {
+      return;
+    }
+    readinessLockRef.current = true;
+    setReadinessFeedback(null);
+    try {
+      const updated = await updateSessionReadinessOffline(localDb, session.id, {
+        readinessSleep: parseOptionalReadiness(currentReadinessDraft.sleep),
+        readinessEnergy: parseOptionalReadiness(currentReadinessDraft.energy),
+        readinessSoreness: parseOptionalReadiness(currentReadinessDraft.soreness),
+        reflectionNotes: currentReadinessDraft.notes,
+        bodyweightSnapshotKg: session.bodyweightSnapshotKg ?? latestBodyweightKg,
+      });
+      if (updated) {
+        setSession(updated);
+        notifyOutboxChanged();
+        setReadinessFeedback({
+          sessionId: session.id,
+          text: "Disposición y notas guardadas.",
+          isError: false,
+        });
+      }
+    } catch (err) {
+      setReadinessFeedback({
+        sessionId: session.id,
+        text:
+          err instanceof RangeError
+            ? err.message
+            : "No se pudo guardar la disposición.",
+        isError: true,
+      });
+    } finally {
+      readinessLockRef.current = false;
+    }
+  };
+
   const handleFinishSession = async () => {
     if (!session || sessionTransitionRef.current) {
       return;
@@ -605,7 +721,10 @@ export function WorkoutLogger() {
         progressionBreakdowns.length > 0
           ? calculateSessionNetProgression(progressionBreakdowns)
           : null;
-      const peak = findPeakE1rm(sessionSets, { formula: prefs.e1rmFormula });
+      const peak = findPeakE1rm(sessionSets, {
+        formula: prefs.e1rmFormula,
+        bodyweightKg: session.bodyweightSnapshotKg ?? latestBodyweightKg,
+      });
 
       await completeWorkoutSessionOffline(localDb, session.id);
       notifyOutboxChanged();
@@ -893,6 +1012,112 @@ export function WorkoutLogger() {
             </div>
           </header>
 
+          <section
+            aria-label="Disposición y notas de sesión"
+            className="rounded-2xl border border-border bg-surface p-4"
+          >
+            <Button
+              variant="ghost"
+              data-testid="session-readiness-toggle"
+              aria-expanded={readinessOpen}
+              onClick={() => setReadinessOpen((v) => !v)}
+              className="w-full justify-between px-2"
+            >
+              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                <span>Disposición y notas de sesión</span>
+                <StatusBadge
+                  tone={readinessTone(currentReadinessEval.status)}
+                  symbol={
+                    currentReadinessEval.score !== null
+                      ? `${currentReadinessEval.score}%`
+                      : undefined
+                  }
+                  label={READINESS_STATUS_LABELS[currentReadinessEval.status]}
+                />
+              </span>
+              {readinessOpen ? (
+                <ChevronUp aria-hidden="true" className="h-4 w-4 shrink-0" />
+              ) : (
+                <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
+              )}
+            </Button>
+
+            {readinessOpen ? (
+              <form
+                onSubmit={(e) => void handleSaveReadiness(e)}
+                className="mt-3 space-y-3 border-t border-border pt-3"
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {(
+                    [
+                      ["sleep", "Sueño (1–5)", "readiness-sleep-select"],
+                      ["energy", "Energía (1–5)", "readiness-energy-select"],
+                      ["soreness", "Recuperación (1–5)", "readiness-soreness-select"],
+                    ] as const
+                  ).map(([field, label, testId]) => (
+                    <label key={field} className="block">
+                      <span className="text-xs font-medium text-foreground-secondary">
+                        {label}
+                      </span>
+                      <select
+                        data-testid={testId}
+                        value={currentReadinessDraft[field]}
+                        onChange={(e) =>
+                          updateReadinessDraft({ [field]: e.target.value })
+                        }
+                        className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground"
+                      >
+                        <option value="">Sin registrar</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                      </select>
+                    </label>
+                  ))}
+                </div>
+
+                <label className="block">
+                  <span className="text-xs font-medium text-foreground-secondary">
+                    Notas de reflexión (opcional, máx. {REFLECTION_NOTES_MAX_LENGTH})
+                  </span>
+                  <textarea
+                    data-testid="readiness-reflection-input"
+                    maxLength={REFLECTION_NOTES_MAX_LENGTH}
+                    rows={2}
+                    value={currentReadinessDraft.notes}
+                    onChange={(e) =>
+                      updateReadinessDraft({ notes: e.target.value })
+                    }
+                    placeholder="Ej. Técnica sólida, molestias leves o sensaciones del día"
+                    className="mt-1 w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted"
+                  />
+                </label>
+
+                {readinessFeedback?.sessionId === session.id ? (
+                  <p
+                    role={readinessFeedback.isError ? "alert" : "status"}
+                    className={cn(
+                      "text-xs font-medium",
+                      readinessFeedback.isError ? "text-danger" : "text-positive",
+                    )}
+                  >
+                    {readinessFeedback.text}
+                  </p>
+                ) : null}
+
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  data-testid="save-readiness-btn"
+                >
+                  Guardar disposición
+                </Button>
+              </form>
+            ) : null}
+          </section>
+
           {session.exercises.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-8 text-center">
               <p className="text-base font-semibold text-foreground">
@@ -1175,7 +1400,13 @@ export function WorkoutLogger() {
                                 </span>
                               ) : null}
                               <span className="font-semibold text-foreground">
-                                {formatWeightDisplay(item.weightKg, prefs.weightUnit)}
+                                {exercise.isBodyweight
+                                  ? item.addedBodyweightKg !== null &&
+                                    item.addedBodyweightKg !== undefined &&
+                                    item.addedBodyweightKg > 0
+                                    ? `+${formatWeightDisplay(item.addedBodyweightKg, prefs.weightUnit)}`
+                                    : "Peso corp."
+                                  : formatWeightDisplay(item.weightKg, prefs.weightUnit)}
                               </span>
                               <span className="text-foreground-secondary">×</span>
                               <span className="font-semibold text-foreground">
@@ -1285,7 +1516,9 @@ export function WorkoutLogger() {
 
                         <label className="flex flex-col gap-1">
                           <span className="text-[11px] font-medium text-foreground-secondary">
-                            Peso ({prefs.weightUnit})
+                            {exercise.isBodyweight
+                              ? `Lastre (+${prefs.weightUnit})`
+                              : `Peso (${prefs.weightUnit})`}
                           </span>
                           <input
                             type="text"

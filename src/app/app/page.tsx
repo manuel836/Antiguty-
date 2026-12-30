@@ -113,6 +113,20 @@ export default function AppOverviewPage() {
             Mapa muscular 2D
           </Link>
           <Link
+            href="/app/nutrition"
+            prefetch={false}
+            className={buttonVariants({ variant: "secondary", size: "lg" })}
+          >
+            Peso y Macros
+          </Link>
+          <Link
+            href="/app/coaching"
+            prefetch={false}
+            className={buttonVariants({ variant: "subtle", size: "lg" })}
+          >
+            Coaching
+          </Link>
+          <Link
             href="/app/limitations"
             prefetch={false}
             className={buttonVariants({ variant: "subtle", size: "lg" })}

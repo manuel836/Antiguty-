@@ -1,6 +1,9 @@
 import type {
+  LocalBodyMetricRecord,
+  LocalCoachClientRecord,
   LocalExerciseRecord,
   LocalLimitationRecord,
+  LocalNutritionLogRecord,
   LocalWorkoutSessionRecord,
   LocalWorkoutSetRecord,
 } from "@/shared/db/local-db";
@@ -535,6 +538,9 @@ export interface FullBackupPayload {
   sessions: LocalWorkoutSessionRecord[];
   sets: LocalWorkoutSetRecord[];
   limitations: LocalLimitationRecord[];
+  bodyMetrics?: LocalBodyMetricRecord[];
+  nutritionLogs?: LocalNutritionLogRecord[];
+  coachClients?: LocalCoachClientRecord[];
 }
 
 export function serializeFullBackupJson(payload: FullBackupPayload): string {
@@ -565,6 +571,7 @@ export function serializeWorkoutSetsCsv(
     "is_warmup",
     "limb_side",
     "weight_kg",
+    "added_bodyweight_kg",
     "reps",
     "effort_scale",
     "effort_value",
@@ -594,6 +601,7 @@ export function serializeWorkoutSetsCsv(
         item.isWarmup,
         item.limbSide,
         item.weightKg,
+        item.addedBodyweightKg ?? null,
         item.reps,
         item.effortScale,
         item.effortValue,

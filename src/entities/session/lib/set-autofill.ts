@@ -43,17 +43,20 @@ export function findPreviousComparableSet<
  * Convierte un registro previo en kg a un hint legible en la unidad actual (INV-04).
  */
 export function buildPreviousSetHint<
-  T extends Pick<SetPerformance, "weightKg" | "reps" | "effortValue" | "reachedFailure">,
+  T extends Pick<SetPerformance, "weightKg" | "reps" | "effortValue" | "reachedFailure"> & {
+    addedBodyweightKg?: number | null;
+  },
 >(previousSet: T | null, unit: WeightUnit): PreviousSetHint | null {
   if (!previousSet) {
     return null;
   }
+  const effectiveKg = previousSet.weightKg ?? previousSet.addedBodyweightKg ?? null;
   const converted =
-    previousSet.weightKg === null
+    effectiveKg === null
       ? null
       : unit === "lb"
-        ? kgToLb(previousSet.weightKg)
-        : previousSet.weightKg;
+        ? kgToLb(effectiveKg)
+        : effectiveKg;
   const displayWeight =
     converted === null
       ? null

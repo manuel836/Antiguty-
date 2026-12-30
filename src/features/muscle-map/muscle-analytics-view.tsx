@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import Body, { type ExtendedBodyPart } from "react-muscle-highlighter";
-import { Dumbbell, LineChart, ShieldAlert } from "lucide-react";
+import { Dumbbell } from "lucide-react";
 import {
   ALL_CANONICAL_MUSCLE_KEYS,
   buildHighlighterData,
@@ -23,6 +23,7 @@ import {
 } from "@/shared/db/local-db";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { AnalyticsSubnav } from "@/widgets/analytics-subnav/analytics-subnav";
 
 interface CompletedEntry {
   session: LocalWorkoutSessionRecord;
@@ -139,32 +140,7 @@ export function MuscleAnalyticsView() {
   return (
     <div className="flex flex-col gap-5">
       <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-4 flex flex-wrap gap-2">
-          <Link
-            href="/app/analytics"
-            prefetch={false}
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            <LineChart aria-hidden="true" className="h-4 w-4" />
-            Progresión e1RM
-          </Link>
-          <Link
-            href="/app/muscles"
-            prefetch={false}
-            aria-current="page"
-            className={buttonVariants({ variant: "primary" })}
-          >
-            Mapa muscular 2D
-          </Link>
-          <Link
-            href="/app/limitations"
-            prefetch={false}
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            <ShieldAlert aria-hidden="true" className="h-4 w-4" />
-            Lesiones
-          </Link>
-        </div>
+        <AnalyticsSubnav current="/app/muscles" />
 
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Analítica muscular 2D ponderada

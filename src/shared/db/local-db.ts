@@ -29,6 +29,18 @@ import {
   type OutboxSyncTransport,
 } from "@/entities/session/lib/outbox-sync";
 import type { EffortScale, LimbSide, SessionStatus } from "@/entities/session";
+import {
+  normalizeBodyFatPct,
+  normalizeBodyweightInput,
+} from "@/entities/analytics/lib/body-metrics";
+import {
+  assignProgramToAthleteSnapshot,
+  evaluateSessionReadiness,
+  normalizeReflectionNotes,
+  type CoachCheckIn,
+  type CoachClientStatus,
+  type LocalCoachClientRecord,
+} from "@/entities/program/lib/coaching-local";
 
 export type SyncStatus = "pending" | "syncing" | "synced" | "failed";
 
@@ -116,6 +128,12 @@ export interface LocalWorkoutSessionRecord {
   clientMutationId: string;
   syncStatus: SyncStatus;
   updatedAt: string;
+  /** Columnas opcionales de disposición (workout_sessions.readiness_*, 1..5). */
+  readinessSleep?: number | null;
+  readinessEnergy?: number | null;
+  readinessSoreness?: number | null;
+  reflectionNotes?: string | null;
+  bodyweightSnapshotKg?: number | null;
 }
 
 export interface LocalWorkoutSetRecord {
@@ -127,6 +145,8 @@ export interface LocalWorkoutSetRecord {
   isWarmup: boolean;
   limbSide: LimbSide;
   weightKg: number | null;
+  /** Lastre añadido en calistenia (workout_sets.added_bodyweight_kg); weightKg queda null. */
+  addedBodyweightKg?: number | null;
   reps: number | null;
   effortScale: EffortScale | null;
   effortValue: number | null;
@@ -135,6 +155,32 @@ export interface LocalWorkoutSetRecord {
   clientMutationId: string;
   syncStatus: SyncStatus;
 }
+
+export interface LocalBodyMetricRecord {
+  id: string;
+  recordedDate: string; // YYYY-MM-DD
+  weightKg: number | null;
+  bodyFatPct: number | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  clientMutationId: string;
+  syncStatus: SyncStatus;
+}
+
+/** Registro diario opcional de calorías y macros (solo en este dispositivo). */
+export interface LocalNutritionLogRecord {
+  id: string;
+  recordedDate: string; // YYYY-MM-DD
+  kcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type { LocalCoachClientRecord };
 
 export interface StarterTemplateDefinition {
   id: string;
@@ -299,6 +345,9 @@ export class TrainingLocalDB extends Dexie {
   sessions!: Table<LocalWorkoutSessionRecord, string>;
   sets!: Table<LocalWorkoutSetRecord, string>;
   limitations!: Table<LocalLimitationRecord, string>;
+  bodyMetrics!: Table<LocalBodyMetricRecord, string>;
+  nutritionLogs!: Table<LocalNutritionLogRecord, string>;
+  coachClients!: Table<LocalCoachClientRecord, string>;
   syncOutbox!: Table<OutboxMutation, string>;
 
   constructor(databaseName = "TrainingAppOfflineDB") {
@@ -320,6 +369,18 @@ export class TrainingLocalDB extends Dexie {
       limitations: "id, status, severity, targetType",
       syncOutbox: "id, createdAt, entity",
     });
+    this.version(3).stores({
+      exercises: "id, slug, category, equipment, *primaryMuscles, *secondaryMuscles",
+      programs: "id, category, isArchived, updatedAt",
+      templates: "id, programId, folderName, updatedAt",
+      sessions: "id, status, startedAt, syncStatus",
+      sets: "id, sessionId, exerciseId, [exerciseId+performedAt], isWarmup, syncStatus",
+      limitations: "id, status, severity, targetType",
+      bodyMetrics: "id, &recordedDate, syncStatus",
+      nutritionLogs: "id, &recordedDate",
+      coachClients: "id, status, updatedAt",
+      syncOutbox: "id, createdAt, entity",
+    });
   }
 }
 
@@ -333,6 +394,7 @@ export interface RecordSetOfflineInput {
   isWarmup: boolean;
   limbSide?: LimbSide;
   weightKg: number | null;
+  addedBodyweightKg?: number | null;
   reps: number | null;
   effortScale?: EffortScale | null;
   effortValue?: number | null;
@@ -361,6 +423,7 @@ export async function recordSetOfflineFirst(
     isWarmup: input.isWarmup,
     limbSide: input.limbSide ?? "both",
     weightKg: input.weightKg,
+    addedBodyweightKg: input.addedBodyweightKg ?? null,
     reps: input.reps,
     effortScale: input.effortScale ?? null,
     effortValue: input.effortValue ?? null,
@@ -1322,6 +1385,447 @@ export async function commitCsvImportOffline(
   };
 }
 
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function assertIsoDate(value: string): string {
+  const key = value.slice(0, 10);
+  if (!ISO_DATE_PATTERN.test(key) || Number.isNaN(Date.parse(`${key}T00:00:00.000Z`))) {
+    throw new RangeError("La fecha debe tener formato AAAA-MM-DD.");
+  }
+  return key;
+}
+
+/**
+ * Registra o actualiza (UNIQUE recorded_date) peso corporal y % graso en IndexedDB
+ * y encola la mutación body_metrics en la misma transacción (INV-01, INV-04).
+ */
+export async function upsertBodyMetricOffline(
+  db: TrainingLocalDB,
+  input: {
+    recordedDate: string;
+    weightKg: number | null;
+    bodyFatPct: number | null;
+    notes?: string | null;
+  },
+): Promise<{ record: LocalBodyMetricRecord; mutation: OutboxMutation }> {
+  const recordedDate = assertIsoDate(input.recordedDate);
+  const weightKg = normalizeBodyweightInput(input.weightKg, "kg");
+  const bodyFatPct = normalizeBodyFatPct(input.bodyFatPct);
+  if (weightKg === null && bodyFatPct === null) {
+    throw new RangeError("Registra al menos el peso corporal o el porcentaje graso.");
+  }
+  const notes = normalizeReflectionNotes(input.notes ?? null);
+  const nowIso = new Date().toISOString();
+  const mutationId = crypto.randomUUID();
+  let record: LocalBodyMetricRecord | null = null;
+  let mutation: OutboxMutation | null = null;
+
+  await db.transaction("rw", db.bodyMetrics, db.syncOutbox, async () => {
+    const existing = await db.bodyMetrics.where("recordedDate").equals(recordedDate).first();
+    record = {
+      id: existing?.id ?? crypto.randomUUID(),
+      recordedDate,
+      weightKg,
+      bodyFatPct,
+      notes,
+      createdAt: existing?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+      clientMutationId: mutationId,
+      syncStatus: "pending",
+    };
+    mutation = {
+      id: mutationId,
+      entity: "body_metrics",
+      operation: "upsert",
+      payload: { ...record },
+      createdAt: Date.now(),
+      retryCount: 0,
+    };
+    await db.bodyMetrics.put(record);
+    await db.syncOutbox.put(mutation);
+  });
+
+  if (!record || !mutation) {
+    throw new Error("No se pudo guardar la métrica corporal.");
+  }
+  return { record, mutation };
+}
+
+export async function deleteBodyMetricOffline(
+  db: TrainingLocalDB,
+  id: string,
+): Promise<boolean> {
+  let deleted = false;
+  await db.transaction("rw", db.bodyMetrics, db.syncOutbox, async () => {
+    const existing = await db.bodyMetrics.get(id);
+    if (!existing) {
+      return;
+    }
+    await db.bodyMetrics.delete(id);
+    await db.syncOutbox.put({
+      id: crypto.randomUUID(),
+      entity: "body_metrics",
+      operation: "delete",
+      payload: { id, recordedDate: existing.recordedDate },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+    deleted = true;
+  });
+  return deleted;
+}
+
+export async function listBodyMetricsOffline(
+  db: TrainingLocalDB,
+): Promise<LocalBodyMetricRecord[]> {
+  return db.bodyMetrics.orderBy("recordedDate").toArray();
+}
+
+export async function getLatestBodyweightKgOffline(
+  db: TrainingLocalDB,
+): Promise<number | null> {
+  const all = await db.bodyMetrics.orderBy("recordedDate").reverse().toArray();
+  return all.find((m) => m.weightKg !== null)?.weightKg ?? null;
+}
+
+function assertOptionalNonNegative(label: string, value: number | null, max: number): number | null {
+  if (value === null) {
+    return null;
+  }
+  if (!Number.isFinite(value) || value < 0 || value > max) {
+    throw new RangeError(`${label} debe estar entre 0 y ${max}.`);
+  }
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Registro diario opcional de calorías/macros. Solo vive en este dispositivo
+ * (sin tabla remota), por eso no se encola en syncOutbox.
+ */
+export async function upsertNutritionLogOffline(
+  db: TrainingLocalDB,
+  input: {
+    recordedDate: string;
+    kcal: number | null;
+    proteinG: number | null;
+    carbsG: number | null;
+    fatG: number | null;
+  },
+): Promise<LocalNutritionLogRecord> {
+  const recordedDate = assertIsoDate(input.recordedDate);
+  const kcal = assertOptionalNonNegative("Las calorías", input.kcal, 20_000);
+  const proteinG = assertOptionalNonNegative("La proteína", input.proteinG, 2_000);
+  const carbsG = assertOptionalNonNegative("Los carbohidratos", input.carbsG, 2_000);
+  const fatG = assertOptionalNonNegative("La grasa", input.fatG, 2_000);
+  const nowIso = new Date().toISOString();
+  let record: LocalNutritionLogRecord | null = null;
+
+  await db.transaction("rw", db.nutritionLogs, async () => {
+    const existing = await db.nutritionLogs.where("recordedDate").equals(recordedDate).first();
+    record = {
+      id: existing?.id ?? crypto.randomUUID(),
+      recordedDate,
+      kcal,
+      proteinG,
+      carbsG,
+      fatG,
+      createdAt: existing?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+    };
+    await db.nutritionLogs.put(record);
+  });
+
+  if (!record) {
+    throw new Error("No se pudo guardar el registro nutricional.");
+  }
+  return record;
+}
+
+export async function listNutritionLogsOffline(
+  db: TrainingLocalDB,
+): Promise<LocalNutritionLogRecord[]> {
+  return db.nutritionLogs.orderBy("recordedDate").toArray();
+}
+
+export interface SessionReadinessPatch {
+  readinessSleep?: number | null;
+  readinessEnergy?: number | null;
+  readinessSoreness?: number | null;
+  reflectionNotes?: string | null;
+  bodyweightSnapshotKg?: number | null;
+}
+
+/**
+ * Guarda disposición (1..5), notas de reflexión (<= 600) y peso de referencia
+ * en la sesión y encola el upsert workout_sessions (INV-01).
+ */
+export async function updateSessionReadinessOffline(
+  db: TrainingLocalDB,
+  sessionId: string,
+  patch: SessionReadinessPatch,
+): Promise<LocalWorkoutSessionRecord | null> {
+  evaluateSessionReadiness({
+    sleep: patch.readinessSleep ?? null,
+    energy: patch.readinessEnergy ?? null,
+    soreness: patch.readinessSoreness ?? null,
+  });
+  const normalizedNotes =
+    patch.reflectionNotes !== undefined ? normalizeReflectionNotes(patch.reflectionNotes) : undefined;
+  const normalizedBodyweight =
+    patch.bodyweightSnapshotKg !== undefined
+      ? normalizeBodyweightInput(patch.bodyweightSnapshotKg, "kg")
+      : undefined;
+
+  const mutationId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  let updated: LocalWorkoutSessionRecord | null = null;
+
+  await db.transaction("rw", db.sessions, db.syncOutbox, async () => {
+    const existing = await db.sessions.get(sessionId);
+    if (!existing) {
+      return;
+    }
+    const next: LocalWorkoutSessionRecord = {
+      ...existing,
+      readinessSleep:
+        patch.readinessSleep !== undefined ? patch.readinessSleep : (existing.readinessSleep ?? null),
+      readinessEnergy:
+        patch.readinessEnergy !== undefined
+          ? patch.readinessEnergy
+          : (existing.readinessEnergy ?? null),
+      readinessSoreness:
+        patch.readinessSoreness !== undefined
+          ? patch.readinessSoreness
+          : (existing.readinessSoreness ?? null),
+      reflectionNotes:
+        normalizedNotes !== undefined ? normalizedNotes : (existing.reflectionNotes ?? null),
+      bodyweightSnapshotKg:
+        normalizedBodyweight !== undefined
+          ? normalizedBodyweight
+          : (existing.bodyweightSnapshotKg ?? null),
+      clientMutationId: mutationId,
+      syncStatus: "pending",
+      updatedAt: nowIso,
+    };
+    updated = next;
+    await db.sessions.put(next);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "workout_sessions",
+      operation: "upsert",
+      payload: { ...next },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+  });
+
+  return updated;
+}
+
+const COACH_NAME_MAX_LENGTH = 80;
+
+/**
+ * Alta/edición de atleta en el escritorio de coaching local (solo en este dispositivo).
+ */
+export async function upsertCoachClientOffline(
+  db: TrainingLocalDB,
+  input: {
+    id?: string;
+    name: string;
+    goal: string | null;
+    notes: string | null;
+    status?: CoachClientStatus;
+  },
+): Promise<LocalCoachClientRecord> {
+  const name = input.name.trim();
+  if (!name || name.length > COACH_NAME_MAX_LENGTH) {
+    throw new RangeError(`El nombre debe tener entre 1 y ${COACH_NAME_MAX_LENGTH} caracteres.`);
+  }
+  const goal = normalizeReflectionNotes(input.goal);
+  const notes = normalizeReflectionNotes(input.notes);
+  const nowIso = new Date().toISOString();
+  let record: LocalCoachClientRecord | null = null;
+
+  await db.transaction("rw", db.coachClients, async () => {
+    const existing = input.id ? await db.coachClients.get(input.id) : undefined;
+    record = {
+      id: existing?.id ?? input.id ?? crypto.randomUUID(),
+      name,
+      goal,
+      notes,
+      status: input.status ?? existing?.status ?? "active",
+      assignments: existing?.assignments ?? [],
+      checkIns: existing?.checkIns ?? [],
+      feedbackNotes: existing?.feedbackNotes ?? [],
+      createdAt: existing?.createdAt ?? nowIso,
+      updatedAt: nowIso,
+      clientMutationId: crypto.randomUUID(),
+      syncStatus: "pending",
+    };
+    await db.coachClients.put(record);
+  });
+
+  if (!record) {
+    throw new Error("No se pudo guardar el atleta.");
+  }
+  return record;
+}
+
+export async function listCoachClientsOffline(
+  db: TrainingLocalDB,
+): Promise<LocalCoachClientRecord[]> {
+  const all = await db.coachClients.toArray();
+  return all.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/**
+ * Asigna a un atleta una copia profunda e independiente de un programa (INV-02).
+ * La copia (programa + días) se encola en syncOutbox como cualquier programa propio.
+ */
+export async function assignProgramToCoachClientOffline(
+  db: TrainingLocalDB,
+  clientId: string,
+  programId: string,
+): Promise<{
+  client: LocalCoachClientRecord;
+  program: LocalProgramRecord;
+  templates: LocalWorkoutTemplateRecord[];
+} | null> {
+  const [client, sourceProgram] = await Promise.all([
+    db.coachClients.get(clientId),
+    db.programs.get(programId),
+  ]);
+  if (!client || !sourceProgram) {
+    return null;
+  }
+  const sourceTemplates = await db.templates.where("programId").equals(programId).toArray();
+  const nowIso = new Date().toISOString();
+  const snapshot = assignProgramToAthleteSnapshot(sourceProgram, sourceTemplates, client, nowIso);
+  const nextClient: LocalCoachClientRecord = {
+    ...client,
+    assignments: [snapshot.assignment, ...client.assignments],
+    updatedAt: nowIso,
+    clientMutationId: crypto.randomUUID(),
+    syncStatus: "pending",
+  };
+  const nowMs = Date.now();
+
+  await db.transaction(
+    "rw",
+    [db.programs, db.templates, db.coachClients, db.syncOutbox],
+    async () => {
+      await db.programs.put(snapshot.program);
+      await db.syncOutbox.put({
+        id: snapshot.program.clientMutationId,
+        entity: "programs",
+        operation: "upsert",
+        payload: { ...snapshot.program },
+        createdAt: nowMs,
+        retryCount: 0,
+      });
+      for (const [idx, tpl] of snapshot.templates.entries()) {
+        await db.templates.put(tpl);
+        await db.syncOutbox.put({
+          id: tpl.clientMutationId,
+          entity: "workout_templates",
+          operation: "upsert",
+          payload: { ...tpl },
+          createdAt: nowMs + idx + 1,
+          retryCount: 0,
+        });
+      }
+      await db.coachClients.put(nextClient);
+    },
+  );
+
+  return { client: nextClient, program: snapshot.program, templates: snapshot.templates };
+}
+
+export async function addCoachCheckInOffline(
+  db: TrainingLocalDB,
+  clientId: string,
+  input: Omit<CoachCheckIn, "id" | "recordedAt"> & { recordedAt?: string },
+): Promise<LocalCoachClientRecord | null> {
+  evaluateSessionReadiness({
+    sleep: input.sleep,
+    energy: input.energy,
+    soreness: input.soreness,
+  });
+  if (
+    input.adherencePct !== null &&
+    (!Number.isFinite(input.adherencePct) || input.adherencePct < 0 || input.adherencePct > 100)
+  ) {
+    throw new RangeError("La adherencia debe estar entre 0 y 100 %.");
+  }
+  const checkIn: CoachCheckIn = {
+    id: crypto.randomUUID(),
+    recordedAt: input.recordedAt ?? new Date().toISOString(),
+    sleep: input.sleep,
+    energy: input.energy,
+    soreness: input.soreness,
+    adherencePct: input.adherencePct === null ? null : Math.round(input.adherencePct),
+    bodyweightKg: normalizeBodyweightInput(input.bodyweightKg, "kg"),
+    note: normalizeReflectionNotes(input.note),
+  };
+  return patchCoachClient(db, clientId, (client) => ({
+    ...client,
+    checkIns: [checkIn, ...client.checkIns],
+  }));
+}
+
+export async function addCoachFeedbackNoteOffline(
+  db: TrainingLocalDB,
+  clientId: string,
+  text: string,
+): Promise<LocalCoachClientRecord | null> {
+  const normalized = normalizeReflectionNotes(text);
+  if (normalized === null) {
+    throw new RangeError("La nota de feedback no puede estar vacía.");
+  }
+  return patchCoachClient(db, clientId, (client) => ({
+    ...client,
+    feedbackNotes: [
+      { id: crypto.randomUUID(), createdAt: new Date().toISOString(), text: normalized },
+      ...client.feedbackNotes,
+    ],
+  }));
+}
+
+export async function deleteCoachClientOffline(
+  db: TrainingLocalDB,
+  clientId: string,
+): Promise<boolean> {
+  const existing = await db.coachClients.get(clientId);
+  if (!existing) {
+    return false;
+  }
+  await db.coachClients.delete(clientId);
+  return true;
+}
+
+async function patchCoachClient(
+  db: TrainingLocalDB,
+  clientId: string,
+  apply: (client: LocalCoachClientRecord) => LocalCoachClientRecord,
+): Promise<LocalCoachClientRecord | null> {
+  let updated: LocalCoachClientRecord | null = null;
+  await db.transaction("rw", db.coachClients, async () => {
+    const existing = await db.coachClients.get(clientId);
+    if (!existing) {
+      return;
+    }
+    const next: LocalCoachClientRecord = {
+      ...apply(existing),
+      updatedAt: new Date().toISOString(),
+      clientMutationId: crypto.randomUUID(),
+      syncStatus: "pending",
+    };
+    updated = next;
+    await db.coachClients.put(next);
+  });
+  return updated;
+}
+
 export async function exportAllUserDataOffline(
   db: TrainingLocalDB,
   preferences: Record<string, unknown>,
@@ -1333,17 +1837,32 @@ export async function exportAllUserDataOffline(
     sets: number;
     programs: number;
     templates: number;
+    bodyMetrics: number;
+    nutritionLogs: number;
+    coachClients: number;
   };
 }> {
-  const [exercises, programs, templates, sessions, sets, limitations] =
-    await Promise.all([
-      db.exercises.toArray(),
-      db.programs.toArray(),
-      db.templates.toArray(),
-      db.sessions.toArray(),
-      db.sets.toArray(),
-      db.limitations.toArray(),
-    ]);
+  const [
+    exercises,
+    programs,
+    templates,
+    sessions,
+    sets,
+    limitations,
+    bodyMetrics,
+    nutritionLogs,
+    coachClients,
+  ] = await Promise.all([
+    db.exercises.toArray(),
+    db.programs.toArray(),
+    db.templates.toArray(),
+    db.sessions.toArray(),
+    db.sets.toArray(),
+    db.limitations.toArray(),
+    db.bodyMetrics.toArray(),
+    db.nutritionLogs.toArray(),
+    db.coachClients.toArray(),
+  ]);
 
   const customExercises = exercises.filter((ex) => Boolean(ex.ownerUserId));
   const catalogById = new Map(exercises.map((ex) => [ex.id, ex]));
@@ -1357,6 +1876,9 @@ export async function exportAllUserDataOffline(
     sessions,
     sets,
     limitations,
+    bodyMetrics,
+    nutritionLogs,
+    coachClients,
   });
 
   const csv = serializeWorkoutSetsCsv(sessions, sets, catalogById);
@@ -1369,6 +1891,9 @@ export async function exportAllUserDataOffline(
       sets: sets.length,
       programs: programs.length,
       templates: templates.length,
+      bodyMetrics: bodyMetrics.length,
+      nutritionLogs: nutritionLogs.length,
+      coachClients: coachClients.length,
     },
   };
 }
@@ -1402,6 +1927,7 @@ export async function drainOutboxWithTransport(
       db.sessions,
       db.sets,
       db.limitations,
+      db.bodyMetrics,
       db.syncOutbox,
     ],
     async () => {
@@ -1441,6 +1967,11 @@ export async function drainOutboxWithTransport(
           const rec = await db.limitations.get(recordId);
           if (rec && rec.clientMutationId === mutationId) {
             await db.limitations.put({ ...rec, syncStatus: "synced" });
+          }
+        } else if (mutation.entity === "body_metrics") {
+          const rec = await db.bodyMetrics.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.bodyMetrics.put({ ...rec, syncStatus: "synced" });
           }
         }
       }

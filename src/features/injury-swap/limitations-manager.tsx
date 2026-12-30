@@ -20,6 +20,7 @@ import {
 } from "@/shared/db/local-db";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { AnalyticsSubnav } from "@/widgets/analytics-subnav/analytics-subnav";
 import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
 
 const JOINT_OPTIONS = Object.entries(CANONICAL_JOINT_LABELS);
@@ -101,6 +102,7 @@ export function LimitationsManager() {
 
   return (
     <div className="flex flex-col gap-5">
+      <AnalyticsSubnav current="/app/limitations" />
       <section className="rounded-2xl border border-border bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

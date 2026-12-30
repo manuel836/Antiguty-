@@ -17,8 +17,8 @@ Periodized program builder (Program/Mesocycle/Microcycle/Day) immutable clone,pr
 Strong/Hevy CSV importer normalized to kg,data,should,yes,yes,Slice 5 complete (UC-05 AC-05.1)
 Complete JSON/CSV user data export,data,should,yes,yes,Slice 5 complete
 Public SSR SEO calculators (1RM plates weekly volume),seo,should,yes,yes,Slice 5 complete (S03 JSON-LD)
-Optional coaching dashboard with client check-ins,coaching,could,yes,no,Fase 2
-Optional nutrition macros & bodyweight trendline,nutrition,could,yes,no,Fase 2
+Optional coaching dashboard with client check-ins,coaching,could,yes,yes,Fase 2 offline-first complete (INV-02)
+Optional nutrition macros & bodyweight trendline,nutrition,could,yes,yes,Fase 2 offline-first complete (EMA trendline + macros + safety assessment)
 Native Apple Watch / Wear OS companion app,wearables,could,yes,skip,Out of scope for Fase 1 web PWA
 Public social feed and video sharing,social,could,yes,skip,Out of scope for Fase 1
 Native barcode nutrition scanner,nutrition,could,yes,skip,Out of scope for Fase 1

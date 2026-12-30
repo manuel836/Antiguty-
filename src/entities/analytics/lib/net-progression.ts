@@ -12,7 +12,9 @@ export type NetProgressionSetInput = Pick<
   | "effortScale"
   | "effortValue"
   | "reachedFailure"
->;
+> & {
+  addedBodyweightKg?: number | null;
+};
 
 export interface NetProgressionSetPair {
   limbSide: LimbSide;
@@ -89,7 +91,9 @@ export function calculateExerciseNetProgression(
       continue;
     }
 
-    const loadDelta = compareHigherIsBetter(cur.weightKg, prev.weightKg);
+    const curLoad = cur.weightKg ?? cur.addedBodyweightKg ?? null;
+    const prevLoad = prev.weightKg ?? prev.addedBodyweightKg ?? null;
+    const loadDelta = compareHigherIsBetter(curLoad, prevLoad);
     const repsDelta = compareHigherIsBetter(cur.reps, prev.reps);
     const curRir = resolveSetReserveRir(cur);
     const prevRir = resolveSetReserveRir(prev);

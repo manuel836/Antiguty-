@@ -12,6 +12,8 @@ const ROUTES = [
   "/app/programs",
   "/app/analytics",
   "/app/muscles",
+  "/app/nutrition",
+  "/app/coaching",
   "/app/limitations",
   "/app/exercises",
   "/app/history",

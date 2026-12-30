@@ -6,6 +6,11 @@ import { ChevronDown, ChevronUp, Dumbbell, LineChart } from "lucide-react";
 import { E1RM_FORMULA_LABELS } from "@/entities/analytics";
 import { calculateSetE1rm } from "@/entities/analytics/lib/e1rm";
 import { calculateExerciseNetProgression } from "@/entities/analytics/lib/net-progression";
+import {
+  evaluateSessionReadiness,
+  READINESS_STATUS_LABELS,
+  type ReadinessStatus,
+} from "@/entities/program/lib/coaching-local";
 import { summarizeSessionSets } from "@/entities/session/lib/session-summary";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import {
@@ -22,6 +27,21 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 interface HistoryEntry {
   session: LocalWorkoutSessionRecord;
   sets: LocalWorkoutSetRecord[];
+}
+
+function readinessTone(
+  status: ReadinessStatus,
+): "positive" | "warning" | "danger" | "neutral" {
+  if (status === "optimal") {
+    return "positive";
+  }
+  if (status === "moderate") {
+    return "warning";
+  }
+  if (status === "high_fatigue") {
+    return "danger";
+  }
+  return "neutral";
 }
 
 function formatProgressionBadge(score: number): {
@@ -145,6 +165,14 @@ export default function HistoryPage() {
             const exerciseNames = new Map(
               session.exercises.map((ex) => [ex.exerciseId, ex.exerciseName]),
             );
+            const exerciseMeta = new Map(
+              session.exercises.map((ex) => [ex.exerciseId, ex]),
+            );
+            const readiness = evaluateSessionReadiness({
+              sleep: session.readinessSleep ?? null,
+              energy: session.readinessEnergy ?? null,
+              soreness: session.readinessSoreness ?? null,
+            });
             const groupedExerciseIds = Array.from(
               new Set(sets.map((s) => s.exerciseId)),
             );
@@ -161,15 +189,30 @@ export default function HistoryPage() {
                     </h2>
                     <p className="mt-0.5 text-xs text-muted">{dateLabel}</p>
                   </div>
-                  <StatusBadge
-                    tone="warning"
-                    label={
-                      session.syncStatus === "pending"
-                        ? "Pendiente sync"
-                        : "Sincronizada"
-                    }
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {readiness.status !== "incomplete" ? (
+                      <StatusBadge
+                        tone={readinessTone(readiness.status)}
+                        symbol={readiness.score !== null ? `${readiness.score}%` : undefined}
+                        label={READINESS_STATUS_LABELS[readiness.status]}
+                      />
+                    ) : null}
+                    <StatusBadge
+                      tone="warning"
+                      label={
+                        session.syncStatus === "pending"
+                          ? "Pendiente sync"
+                          : "Sincronizada"
+                      }
+                    />
+                  </div>
                 </div>
+
+                {session.reflectionNotes ? (
+                  <p className="mt-2 wrap-break-word rounded-xl bg-subtle px-3 py-2 text-xs text-foreground-secondary">
+                    {session.reflectionNotes}
+                  </p>
+                ) : null}
 
                 <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded-xl bg-subtle p-2.5">
@@ -252,7 +295,19 @@ export default function HistoryPage() {
                             {exSets.map((s) => {
                               const e1rm = calculateSetE1rm(s, {
                                 formula: prefs.e1rmFormula,
+                                bodyweightKg: session.bodyweightSnapshotKg ?? null,
                               });
+                              const loadLabel =
+                                s.weightKg !== null
+                                  ? formatWeightDisplay(s.weightKg, prefs.weightUnit)
+                                  : s.addedBodyweightKg !== null &&
+                                      s.addedBodyweightKg !== undefined &&
+                                      s.addedBodyweightKg > 0
+                                    ? `+${formatWeightDisplay(s.addedBodyweightKg, prefs.weightUnit)}`
+                                    : exerciseMeta.get(exerciseId)?.isBodyweight ||
+                                        s.addedBodyweightKg === 0
+                                      ? "Peso corp."
+                                      : "—";
                               return (
                                 <li
                                   key={s.id}
@@ -268,8 +323,7 @@ export default function HistoryPage() {
                                       </span>
                                     ) : null}
                                     <span className="text-foreground">
-                                      {formatWeightDisplay(s.weightKg, prefs.weightUnit)} ×{" "}
-                                      {s.reps ?? "—"}
+                                      {loadLabel} × {s.reps ?? "—"}
                                     </span>
                                     <span className="text-muted">
                                       {s.reachedFailure

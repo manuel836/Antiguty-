@@ -13,6 +13,11 @@ export interface LocalUserPreferences {
   hidePreviousRepsEffort: boolean;
   restTimerSoundEnabled: boolean;
   keepScreenAwake: boolean;
+  /** Objetivos nutricionales diarios opcionales (null = sin objetivo). */
+  targetKcal: number | null;
+  targetProteinG: number | null;
+  targetCarbsG: number | null;
+  targetFatG: number | null;
 }
 
 export const DEFAULT_LOCAL_PREFERENCES: LocalUserPreferences = {
@@ -25,7 +30,17 @@ export const DEFAULT_LOCAL_PREFERENCES: LocalUserPreferences = {
   hidePreviousRepsEffort: false,
   restTimerSoundEnabled: false,
   keepScreenAwake: true,
+  targetKcal: null,
+  targetProteinG: null,
+  targetCarbsG: null,
+  targetFatG: null,
 };
+
+function parseOptionalTarget(value: unknown, max: number): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= max
+    ? value
+    : null;
+}
 
 const VALID_E1RM_FORMULAS: readonly E1rmFormula[] = [
   "conservative_mean",
@@ -89,6 +104,10 @@ export function loadLocalPreferences(): LocalUserPreferences {
         typeof parsed.keepScreenAwake === "boolean"
           ? parsed.keepScreenAwake
           : DEFAULT_LOCAL_PREFERENCES.keepScreenAwake,
+      targetKcal: parseOptionalTarget(parsed.targetKcal, 20_000),
+      targetProteinG: parseOptionalTarget(parsed.targetProteinG, 2_000),
+      targetCarbsG: parseOptionalTarget(parsed.targetCarbsG, 2_000),
+      targetFatG: parseOptionalTarget(parsed.targetFatG, 2_000),
     };
     return cachedSnapshot;
   } catch {
