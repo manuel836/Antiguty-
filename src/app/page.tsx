@@ -374,8 +374,8 @@ export default function HomePage() {
                 </p>
                 <ul className="mt-4 space-y-2 text-sm text-foreground-secondary">
                   {[
-                    "Reconciliación automática syncOutbox con Supabase Auth + PostgreSQL RLS",
-                    "Aislamiento estricto por usuario mediante auth.uid()",
+                    "Respaldo automático en la nube entre dispositivos con acceso de Google",
+                    "Aislamiento estricto por cuenta para cada atleta",
                     "Panel de coaching para asignar programas por copia independiente",
                     "Cancelación en un clic y exportación abierta sin retención de datos",
                   ].map((line) => (

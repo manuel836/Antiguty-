@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "CustomExercise": {
+      "title": "Custom Exercise",
+      "description": "User-defined exercise synced from local catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 64 },
+        "equipment": { "type": "string", "maxLength": 80 },
+        "mechanic": { "type": ["string", "null"], "maxLength": 64 },
+        "forceType": { "type": ["string", "null"], "maxLength": 64 },
+        "isUnilateral": { "type": "boolean" },
+        "isBodyweight": { "type": "boolean" },
+        "weightIncrementKg": { "type": "number" },
+        "primaryMuscles": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "maxLength": 80 }
+        },
+        "secondaryMuscles": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "maxLength": 80 }
+        },
+        "jointsInvolved": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "maxLength": 80 }
+        },
+        "movementPattern": { "type": ["string", "null"], "maxLength": 80 },
+        "anatomicalCoverageComplete": { "type": "boolean" },
+        "instructionsJson": { "type": "string", "maxLength": 20000 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "slug",
+        "name",
+        "category",
+        "equipment",
+        "mechanic",
+        "forceType",
+        "isUnilateral",
+        "isBodyweight",
+        "weightIncrementKg",
+        "primaryMuscles",
+        "secondaryMuscles",
+        "jointsInvolved",
+        "movementPattern",
+        "anatomicalCoverageComplete",
+        "instructionsJson",
+        "clientMutationId",
+        "updatedAt"
+      ]
+    },
+    "TrainingProgram": {
+      "title": "Training Program",
+      "description": "Mutable periodized training program header (INV-02 Level 1).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "description": { "type": ["string", "null"], "maxLength": 1200 },
+        "category": { "type": "string", "maxLength": 40 },
+        "durationWeeks": { "type": "number" },
+        "mesocycleCount": { "type": "number" },
+        "isArchived": { "type": "boolean" },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "name",
+        "description",
+        "category",
+        "durationWeeks",
+        "mesocycleCount",
+        "isArchived",
+        "clientMutationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutTemplate": {
+      "title": "Workout Template",
+      "description": "Day template inside a program or standalone (INV-02 Level 1).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "programId": { "type": ["string", "null"], "maxLength": 128 },
+        "mesocycleIndex": { "type": "number" },
+        "microcycleWeek": { "type": "number" },
+        "dayIndex": { "type": "number" },
+        "folderName": { "type": ["string", "null"], "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 160 },
+        "notes": { "type": ["string", "null"], "maxLength": 1200 },
+        "exercisesJson": { "type": "string", "maxLength": 60000 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "programId",
+        "mesocycleIndex",
+        "microcycleWeek",
+        "dayIndex",
+        "folderName",
+        "name",
+        "notes",
+        "exercisesJson",
+        "clientMutationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutSession": {
+      "title": "Workout Session",
+      "description": "Session snapshot with readiness and optional reflection notes (INV-02 Level 2).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "templateId": { "type": ["string", "null"], "maxLength": 128 },
+        "templateSnapshotName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "maxLength": 32 },
+        "exercisesJson": { "type": "string", "maxLength": 60000 },
+        "startedAt": { "type": "string", "maxLength": 64 },
+        "completedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "durationSeconds": { "type": ["number", "null"] },
+        "readinessSleep": { "type": ["number", "null"] },
+        "readinessEnergy": { "type": ["number", "null"] },
+        "readinessSoreness": { "type": ["number", "null"] },
+        "reflectionNotes": { "type": ["string", "null"], "maxLength": 600 },
+        "bodyweightSnapshotKg": { "type": ["number", "null"] },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "templateId",
+        "templateSnapshotName",
+        "status",
+        "exercisesJson",
+        "startedAt",
+        "completedAt",
+        "durationSeconds",
+        "readinessSleep",
+        "readinessEnergy",
+        "readinessSoreness",
+        "reflectionNotes",
+        "bodyweightSnapshotKg",
+        "clientMutationId",
+        "updatedAt"
+      ]
+    },
+    "WorkoutSet": {
+      "title": "Workout Set",
+      "description": "Executed set stored strictly in kg with semantic nulls (INV-02 Level 3, INV-04). Upserts/deletes allowed for owner to support idempotent outbox retries and correcting/deleting sets.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "exerciseId": { "type": "string", "maxLength": 128 },
+        "exerciseOrder": { "type": "number" },
+        "setNumber": { "type": "number" },
+        "isWarmup": { "type": "boolean" },
+        "limbSide": { "type": "string", "maxLength": 16 },
+        "weightKg": { "type": ["number", "null"] },
+        "addedBodyweightKg": { "type": ["number", "null"] },
+        "reps": { "type": ["number", "null"] },
+        "effortScale": { "type": ["string", "null"], "maxLength": 16 },
+        "effortValue": { "type": ["number", "null"] },
+        "reachedFailure": { "type": "boolean" },
+        "performedAt": { "type": "string", "maxLength": 64 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "sessionId",
+        "exerciseId",
+        "exerciseOrder",
+        "setNumber",
+        "isWarmup",
+        "limbSide",
+        "weightKg",
+        "addedBodyweightKg",
+        "reps",
+        "effortScale",
+        "effortValue",
+        "reachedFailure",
+        "performedAt",
+        "clientMutationId",
+        "updatedAt"
+      ]
+    },
+    "TrainingLimitation": {
+      "title": "Training Limitation",
+      "description": "User injury/limitation warning rule (avoid/caution) for Smart Swap.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "notes": { "type": ["string", "null"], "maxLength": 1200 },
+        "severity": { "type": "string", "maxLength": 24 },
+        "status": { "type": "string", "maxLength": 24 },
+        "targetType": { "type": "string", "maxLength": 32 },
+        "targetValue": { "type": "string", "maxLength": 160 },
+        "resolvedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "title",
+        "notes",
+        "severity",
+        "status",
+        "targetType",
+        "targetValue",
+        "resolvedAt",
+        "clientMutationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BodyMetric": {
+      "title": "Body Metric",
+      "description": "Daily bodyweight (kg) and optional body fat percentage.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "recordedDate": { "type": "string", "maxLength": 10 },
+        "weightKg": { "type": ["number", "null"] },
+        "bodyFatPct": { "type": ["number", "null"] },
+        "notes": { "type": ["string", "null"], "maxLength": 600 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "recordedDate",
+        "weightKg",
+        "bodyFatPct",
+        "notes",
+        "clientMutationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NutritionLog": {
+      "title": "Nutrition Log",
+      "description": "Optional daily calorie and macro log.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "recordedDate": { "type": "string", "maxLength": 10 },
+        "kcal": { "type": ["number", "null"] },
+        "proteinG": { "type": ["number", "null"] },
+        "carbsG": { "type": ["number", "null"] },
+        "fatG": { "type": ["number", "null"] },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "recordedDate",
+        "kcal",
+        "proteinG",
+        "carbsG",
+        "fatG",
+        "clientMutationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachClient": {
+      "title": "Coach Client",
+      "description": "Local coaching athlete profile with check-ins, assignments, and notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 80 },
+        "goal": { "type": ["string", "null"], "maxLength": 600 },
+        "notes": { "type": ["string", "null"], "maxLength": 600 },
+        "status": { "type": "string", "maxLength": 24 },
+        "assignmentsJson": { "type": "string", "maxLength": 30000 },
+        "checkInsJson": { "type": "string", "maxLength": 30000 },
+        "feedbackNotesJson": { "type": "string", "maxLength": 30000 },
+        "clientMutationId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "recordId",
+        "name",
+        "goal",
+        "notes",
+        "status",
+        "assignmentsJson",
+        "checkInsJson",
+        "feedbackNotesJson",
+        "clientMutationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/custom_exercises/{docId}": {
+      "schema": "CustomExercise",
+      "description": "Private user-created exercises."
+    },
+    "/programs/{docId}": {
+      "schema": "TrainingProgram",
+      "description": "Private training programs."
+    },
+    "/workout_templates/{docId}": {
+      "schema": "WorkoutTemplate",
+      "description": "Private workout day templates."
+    },
+    "/workout_sessions/{docId}": {
+      "schema": "WorkoutSession",
+      "description": "Private workout sessions and readiness notes."
+    },
+    "/workout_sets/{docId}": {
+      "schema": "WorkoutSet",
+      "description": "Private workout sets (owner upserts/deletes supported for idempotent outbox sync)."
+    },
+    "/training_limitations/{docId}": {
+      "schema": "TrainingLimitation",
+      "description": "Private injury and limitation rules."
+    },
+    "/body_metrics/{docId}": {
+      "schema": "BodyMetric",
+      "description": "Private bodyweight and body fat metrics."
+    },
+    "/nutrition_logs/{docId}": {
+      "schema": "NutritionLog",
+      "description": "Private optional daily macro logs."
+    },
+    "/coach_clients/{docId}": {
+      "schema": "CoachClient",
+      "description": "Private coaching athlete profiles."
+    }
+  }
+}

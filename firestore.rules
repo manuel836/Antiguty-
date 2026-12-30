@@ -1,0 +1,404 @@
+rules_version = '2';
+
+// Assumed Data Model (database: ironledger-db, flat private collections keyed by {ownerId}_{recordId}; Firebase Auth UIDs are alphanumeric without '_'):
+// - custom_exercises: ownerId, recordId, slug, name, category, equipment, mechanic?, forceType?, isUnilateral, isBodyweight, weightIncrementKg, primaryMuscles[<=20], secondaryMuscles[<=20], jointsInvolved[<=20], movementPattern?, anatomicalCoverageComplete, instructionsJson, clientMutationId, updatedAt (canonical UTC ISO .sssZ)
+// - programs: ownerId, recordId, name, description?, category, durationWeeks (int), mesocycleCount (int), isArchived, clientMutationId, createdAt, updatedAt (>= createdAt)
+// - workout_templates: ownerId, recordId, programId? (verified owned program when non-null), mesocycleIndex (int), microcycleWeek (int), dayIndex (int), folderName?, name, notes?, exercisesJson, clientMutationId, createdAt, updatedAt (>= createdAt)
+// - workout_sessions: ownerId, recordId, templateId?, templateSnapshotName, status, exercisesJson, startedAt, completedAt? (required iff completed, >= startedAt), durationSeconds? (int), readinessSleep? (int 1..5), readinessEnergy? (int 1..5), readinessSoreness? (int 1..5), reflectionNotes?, bodyweightSnapshotKg?, clientMutationId, updatedAt (>= startedAt)
+// - workout_sets: ownerId, recordId, sessionId (verified owned session on create), exerciseId, exerciseOrder (int), setNumber (int), isWarmup, limbSide, weightKg?, addedBodyweightKg?, reps? (int), effortScale? (required if effortValue != null), effortValue?, reachedFailure, performedAt, clientMutationId, updatedAt
+// - training_limitations: ownerId, recordId, title, notes?, severity, status, targetType, targetValue, resolvedAt? (required when resolved, >= createdAt), clientMutationId, createdAt, updatedAt (>= createdAt)
+// - body_metrics: ownerId, recordId, recordedDate (YYYY-MM-DD calendar-checked), weightKg?, bodyFatPct?, notes?, clientMutationId, createdAt, updatedAt (>= createdAt)
+// - nutrition_logs: ownerId, recordId, recordedDate (YYYY-MM-DD calendar-checked), kcal?, proteinG?, carbsG?, fatG?, clientMutationId, createdAt, updatedAt (>= createdAt)
+// - coach_clients: ownerId, recordId, name, goal?, notes?, status, assignmentsJson (<=30000), checkInsJson (<=30000), feedbackNotesJson (<=30000), clientMutationId, createdAt, updatedAt (>= createdAt)
+//
+// Access Matrix (all 9 collections):
+// - get, list: authenticated owner only (resource.data.ownerId == request.auth.uid)
+// - create: authenticated owner only (request.resource.data.ownerId == request.auth.uid, strict schema validator, docId == uid + '_' + recordId; verified owned parent via exists() for non-null workout_templates.programId and workout_sets.sessionId)
+// - update: authenticated owner only (strict schema validator + immutable ownerId, recordId, createdAt/startedAt/performedAt/sessionId/exerciseId/templateId; workout_templates.programId may stay unchanged, detach to null, or move to another verified owned program)
+// - delete: authenticated owner only (resource.data.ownerId == request.auth.uid)
+// Note: built-in catalog exercises and starter templates live only client-side, and INV-02 retains templateId on historical sessions after template deletion, so workout_sets.exerciseId and workout_sessions.templateId do not require exists() checks.
+// All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isStringBounded(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyStringBounded(val, maxLen) {
+      return val is string && val.trim().size() > 0 && val.size() <= maxLen;
+    }
+
+    function isNullableStringBounded(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isNullableNonEmptyStringBounded(val, maxLen) {
+      return val == null || isNonEmptyStringBounded(val, maxLen);
+    }
+
+    function isFiniteNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isNullableIntRange(val, minVal, maxVal) {
+      return val == null || isIntRange(val, minVal, maxVal);
+    }
+
+    function isNullableRange(val, minVal, maxVal) {
+      return val == null || (isFiniteNumber(val) && val >= minVal && val <= maxVal);
+    }
+
+    function isCalendarDatePart(val) {
+      return val.matches('^\\d{4}-(0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])$')
+        || val.matches('^\\d{4}-(0[469]|11)-(0[1-9]|[12]\\d|30)$')
+        || val.matches('^\\d{4}-02-(0[1-9]|1\\d|2[0-9])$');
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && isCalendarDatePart(val);
+    }
+
+    // Exact canonical UTC format emitted by Date.prototype.toISOString() so ASCII >= equals chronological order.
+    function isIsoTimestamp(val) {
+      return val is string
+        && val.size() == 24
+        && val.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d[.]\\d{3}Z$')
+        && isCalendarDatePart(val[0:10]);
+    }
+
+    function isNullableIsoTimestamp(val) {
+      return val == null || isIsoTimestamp(val);
+    }
+
+    function isStringListBounded(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || val.join(',').size() <= maxItems * 81);
+    }
+
+    function isOwnerDocId(docId, data) {
+      return data.get('recordId', '') is string
+        && data.get('recordId', '').size() > 0
+        && data.get('recordId', '').size() <= 128
+        && docId == request.auth.uid + '_' + data.get('recordId', '');
+    }
+
+    function ownsProgram(programId) {
+      return programId == null
+        || (exists(/databases/$(database)/documents/programs/$(request.auth.uid + '_' + programId))
+          && get(/databases/$(database)/documents/programs/$(request.auth.uid + '_' + programId)).data.ownerId == request.auth.uid);
+    }
+
+    function ownsSession(sessionId) {
+      return exists(/databases/$(database)/documents/workout_sessions/$(request.auth.uid + '_' + sessionId))
+        && get(/databases/$(database)/documents/workout_sessions/$(request.auth.uid + '_' + sessionId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidCustomExercise(d) {
+      let keys = [
+        'ownerId', 'recordId', 'slug', 'name', 'category', 'equipment',
+        'mechanic', 'forceType', 'isUnilateral', 'isBodyweight',
+        'weightIncrementKg', 'primaryMuscles', 'secondaryMuscles',
+        'jointsInvolved', 'movementPattern', 'anatomicalCoverageComplete',
+        'instructionsJson', 'clientMutationId', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNonEmptyStringBounded(d.slug, 160)
+        && isNonEmptyStringBounded(d.name, 160)
+        && isNonEmptyStringBounded(d.category, 64)
+        && isNonEmptyStringBounded(d.equipment, 80)
+        && isNullableStringBounded(d.mechanic, 64)
+        && isNullableStringBounded(d.forceType, 64)
+        && d.isUnilateral is bool
+        && d.isBodyweight is bool
+        && isFiniteNumber(d.weightIncrementKg) && d.weightIncrementKg >= 0 && d.weightIncrementKg <= 50
+        && isStringListBounded(d.primaryMuscles, 20)
+        && isStringListBounded(d.secondaryMuscles, 20)
+        && isStringListBounded(d.jointsInvolved, 20)
+        && isNullableStringBounded(d.movementPattern, 80)
+        && d.anatomicalCoverageComplete is bool
+        && isStringBounded(d.instructionsJson, 20000)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.updatedAt);
+    }
+
+    function isValidProgram(d) {
+      let keys = [
+        'ownerId', 'recordId', 'name', 'description', 'category',
+        'durationWeeks', 'mesocycleCount', 'isArchived',
+        'clientMutationId', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNonEmptyStringBounded(d.name, 160)
+        && isNullableStringBounded(d.description, 1200)
+        && d.category in ['hypertrophy', 'strength', 'powerbuilding', 'general']
+        && isIntRange(d.durationWeeks, 1, 104)
+        && isIntRange(d.mesocycleCount, 1, 24)
+        && d.isArchived is bool
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.createdAt)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidWorkoutTemplate(d) {
+      let keys = [
+        'ownerId', 'recordId', 'programId', 'mesocycleIndex',
+        'microcycleWeek', 'dayIndex', 'folderName', 'name', 'notes',
+        'exercisesJson', 'clientMutationId', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNullableNonEmptyStringBounded(d.programId, 128)
+        && isIntRange(d.mesocycleIndex, 0, 50)
+        && isIntRange(d.microcycleWeek, 0, 104)
+        && isIntRange(d.dayIndex, 0, 28)
+        && isNullableStringBounded(d.folderName, 120)
+        && isNonEmptyStringBounded(d.name, 160)
+        && isNullableStringBounded(d.notes, 1200)
+        && isStringBounded(d.exercisesJson, 60000)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.createdAt)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidWorkoutSession(d) {
+      let keys = [
+        'ownerId', 'recordId', 'templateId', 'templateSnapshotName',
+        'status', 'exercisesJson', 'startedAt', 'completedAt',
+        'durationSeconds', 'readinessSleep', 'readinessEnergy',
+        'readinessSoreness', 'reflectionNotes', 'bodyweightSnapshotKg',
+        'clientMutationId', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNullableNonEmptyStringBounded(d.templateId, 128)
+        && isNonEmptyStringBounded(d.templateSnapshotName, 200)
+        && d.status in ['in_progress', 'paused', 'completed', 'abandoned']
+        && isStringBounded(d.exercisesJson, 60000)
+        && isIsoTimestamp(d.startedAt)
+        && isNullableIsoTimestamp(d.completedAt)
+        && (d.completedAt == null || d.completedAt >= d.startedAt)
+        && (d.status != 'completed' || d.completedAt != null)
+        && (d.status == 'completed' || d.completedAt == null)
+        && isNullableIntRange(d.durationSeconds, 0, 604800)
+        && isNullableIntRange(d.readinessSleep, 1, 5)
+        && isNullableIntRange(d.readinessEnergy, 1, 5)
+        && isNullableIntRange(d.readinessSoreness, 1, 5)
+        && isNullableStringBounded(d.reflectionNotes, 600)
+        && isNullableRange(d.bodyweightSnapshotKg, 20, 400)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.startedAt;
+    }
+
+    function isValidWorkoutSet(d) {
+      let keys = [
+        'ownerId', 'recordId', 'sessionId', 'exerciseId',
+        'exerciseOrder', 'setNumber', 'isWarmup', 'limbSide',
+        'weightKg', 'addedBodyweightKg', 'reps', 'effortScale',
+        'effortValue', 'reachedFailure', 'performedAt',
+        'clientMutationId', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNonEmptyStringBounded(d.sessionId, 128)
+        && isNonEmptyStringBounded(d.exerciseId, 128)
+        && isIntRange(d.exerciseOrder, 0, 200)
+        && isIntRange(d.setNumber, 0, 200)
+        && d.isWarmup is bool
+        && d.limbSide in ['both', 'left', 'right']
+        && isNullableRange(d.weightKg, 0, 2000)
+        && isNullableRange(d.addedBodyweightKg, 0, 1000)
+        && isNullableIntRange(d.reps, 0, 5000)
+        && (d.effortScale == null || d.effortScale in ['rir', 'rpe'])
+        && isNullableRange(d.effortValue, 0, 10)
+        && (d.effortValue == null || d.effortScale != null)
+        && d.reachedFailure is bool
+        && isIsoTimestamp(d.performedAt)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.updatedAt);
+    }
+
+    function isValidTrainingLimitation(d) {
+      let keys = [
+        'ownerId', 'recordId', 'title', 'notes', 'severity',
+        'status', 'targetType', 'targetValue', 'resolvedAt',
+        'clientMutationId', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNonEmptyStringBounded(d.title, 200)
+        && isNullableStringBounded(d.notes, 1200)
+        && d.severity in ['avoid', 'caution']
+        && d.status in ['active', 'monitoring', 'resolved']
+        && d.targetType in ['joint', 'movement_pattern', 'muscle', 'exercise']
+        && isStringBounded(d.targetValue, 160)
+        && isNullableIsoTimestamp(d.resolvedAt)
+        && (d.status != 'resolved' || (d.resolvedAt != null && d.resolvedAt >= d.createdAt))
+        && (d.status == 'resolved' || d.resolvedAt == null)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.createdAt)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidBodyMetric(d) {
+      let keys = [
+        'ownerId', 'recordId', 'recordedDate', 'weightKg',
+        'bodyFatPct', 'notes', 'clientMutationId', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isIsoDate(d.recordedDate)
+        && isNullableRange(d.weightKg, 20, 400)
+        && isNullableRange(d.bodyFatPct, 2, 70)
+        && isNullableStringBounded(d.notes, 600)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.createdAt)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidNutritionLog(d) {
+      let keys = [
+        'ownerId', 'recordId', 'recordedDate', 'kcal',
+        'proteinG', 'carbsG', 'fatG', 'clientMutationId',
+        'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isIsoDate(d.recordedDate)
+        && isNullableRange(d.kcal, 0, 20000)
+        && isNullableRange(d.proteinG, 0, 2000)
+        && isNullableRange(d.carbsG, 0, 2000)
+        && isNullableRange(d.fatG, 0, 2000)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.createdAt)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidCoachClient(d) {
+      let keys = [
+        'ownerId', 'recordId', 'name', 'goal', 'notes', 'status',
+        'assignmentsJson', 'checkInsJson', 'feedbackNotesJson',
+        'clientMutationId', 'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(keys)
+        && d.keys().hasOnly(keys)
+        && isNonEmptyStringBounded(d.ownerId, 128)
+        && isNonEmptyStringBounded(d.recordId, 128)
+        && isNonEmptyStringBounded(d.name, 80)
+        && isNullableStringBounded(d.goal, 600)
+        && isNullableStringBounded(d.notes, 600)
+        && d.status in ['active', 'paused', 'archived']
+        && isStringBounded(d.assignmentsJson, 30000)
+        && isStringBounded(d.checkInsJson, 30000)
+        && isStringBounded(d.feedbackNotesJson, 30000)
+        && isNonEmptyStringBounded(d.clientMutationId, 128)
+        && isIsoTimestamp(d.createdAt)
+        && isIsoTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    match /custom_exercises/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidCustomExercise(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId']) && isValidCustomExercise(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /programs/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidProgram(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'createdAt']) && isValidProgram(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /workout_templates/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidWorkoutTemplate(request.resource.data) && isOwnerDocId(docId, request.resource.data) && ownsProgram(request.resource.data.programId);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'createdAt']) && isValidWorkoutTemplate(request.resource.data) && (request.resource.data.programId == resource.data.programId || ownsProgram(request.resource.data.programId));
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /workout_sessions/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidWorkoutSession(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'templateId', 'startedAt']) && isValidWorkoutSession(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /workout_sets/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidWorkoutSet(request.resource.data) && isOwnerDocId(docId, request.resource.data) && ownsSession(request.resource.data.sessionId);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'sessionId', 'exerciseId', 'performedAt']) && isValidWorkoutSet(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /training_limitations/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidTrainingLimitation(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'createdAt']) && isValidTrainingLimitation(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /body_metrics/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidBodyMetric(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'createdAt']) && isValidBodyMetric(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /nutrition_logs/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidNutritionLog(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'createdAt']) && isValidNutritionLog(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /coach_clients/{docId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidCoachClient(request.resource.data) && isOwnerDocId(docId, request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && areImmutableFieldsUnchanged(['ownerId', 'recordId', 'createdAt']) && isValidCoachClient(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

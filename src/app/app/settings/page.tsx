@@ -9,6 +9,7 @@ import {
   useLocalPreferences,
   type LocalUserPreferences,
 } from "@/shared/lib/preferences";
+import { CloudSyncCard } from "@/features/cloud-sync/cloud-sync-card";
 import { DataPortabilityPanel } from "@/features/data-portability/data-portability-panel";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
@@ -210,6 +211,8 @@ export default function SettingsPage() {
           </label>
         </div>
       </section>
+
+      <CloudSyncCard />
 
       <DataPortabilityPanel />
 

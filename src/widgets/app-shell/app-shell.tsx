@@ -13,6 +13,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { CloudSyncProvider } from "@/features/cloud-sync/cloud-sync-provider";
 import { APP_NAME } from "@/shared/config/brand";
 import { getOutboxPendingCount, localDb } from "@/shared/db/local-db";
 import {
@@ -93,6 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
+    <CloudSyncProvider onOutboxChanged={notifyOutboxChanged}>
     <div className="safe-area-pad flex min-h-dvh flex-col bg-canvas text-foreground">
       <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-3 py-2 sm:px-6">
@@ -202,5 +204,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
     </div>
+    </CloudSyncProvider>
   );
 }

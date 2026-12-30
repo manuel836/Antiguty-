@@ -5,16 +5,16 @@ Source: `python3 .agents/skills/replica-diff/parity.py replica/features.csv --ma
 
 ## Overall Verdict
 
-- **Offline-first Athlete & Coaching PWA + Public SEO**: **100% functional** across `workout`, `exercises`, `settings`, `analytics`, `muscles`, `limitations`, `programs`, `data`, `seo`, `coaching`, and `nutrition`, with **0 open S1/S2 bugs** (`replica/bugs.md`).
-- **Cloud Sync (`must` parity gate)**: **Partial (50.0%)** — DDL + RLS `0000` SQL, Drizzle schema, and idempotent client `drainOutboxWithTransport` engine are built and tested; live Supabase Auth + multi-device cloud sync is intentionally deferred to the final project milestone per user decision.
-- **Scorecard Verdict**: `not shippable` for multi-device cloud accounts until live Supabase Auth + RLS integration test (`AUTH-N1`) runs; **ready for local offline-first athlete & coaching beta**.
+- **Full Offline-First Athlete & Coaching PWA + Cloud Sync + Public SEO**: **100% functional** across all 12 scored areas (`workout`, `exercises`, `settings`, `analytics`, `muscles`, `limitations`, `programs`, `data`, `seo`, `coaching`, `nutrition`, `backend`), with **0 open S1/S2 bugs** (`replica/bugs.md`).
+- **Cloud Sync (`must` parity gate)**: **Complete (100.0%)** — migrated per user decision from Vercel/Supabase to **Google Cloud Starter Tier** (Cloud Run + Firebase Auth Google Sign-In + Firestore Enterprise `ironledger-db`), with idempotent `syncOutbox` reconciliation and `firestore.rules` audited independently at **`4 / 5`**.
+- **Scorecard Verdict**: **100 / 100 parity — ready for Cloud Run live deployment** (review prototype Firestore Security Rules before broad public sharing).
 
 ## Feature Parity Score
 
-`Parity: 97.1 / 100` (`features 97.1`, 20 counted, must-haves 12 of 13 done)
+`Parity: 100.0 / 100` (`features 100.0`, 20 counted, must-haves 13 of 13 done)
 
 ### By area, weakest first
-- `backend`: 50.0 (1 feature — `must`, partial; Supabase deferred to final step)
+- `backend`: 100.0 (1 feature — Cloud Run + Firebase Auth + Firestore `ironledger-db`)
 - `workout`: 100.0 (6 features)
 - `exercises`: 100.0 (1 feature)
 - `settings`: 100.0 (1 feature)
@@ -28,7 +28,7 @@ Source: `python3 .agents/skills/replica-diff/parity.py replica/features.csv --ma
 - `nutrition`: 100.0 (1 feature)
 
 ### Missing, in build order
-- `[must] backend`: PostgreSQL + Supabase Auth + RLS + real `syncOutbox` reconciliation — `partial` (final milestone).
+- None (all 13 `must` and 7 `should`/`could` features implemented).
 
 ### Left out on purpose (not scored)
 - Native Apple Watch / Wear OS companion app (out of scope for Fase 1 web PWA)

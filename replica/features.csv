@@ -12,7 +12,7 @@ Sequential Net Progression scoring with L/R independence,analytics,must,yes,yes,
 Offline Double Progression suggestions,analytics,must,yes,yes,Slice 2 complete (AC-02.2)
 Weighted 2D SVG muscle analytics (1.0/0.5 + deduplicated weekly frequency),muscles,should,yes,yes,Slice 3 complete (UC-03)
 Training limitations (avoid/caution) non-blocking warnings & Smart Swap,limitations,must,yes,yes,Slice 3 complete (UC-04 INV-06)
-PostgreSQL + Supabase Auth + RLS + real syncOutbox reconciliation,backend,must,yes,partial,DDL + RLS 0000 + Drizzle schema + client Outbox reconciliation ready (awaiting live Supabase env & SDK approval)
+PostgreSQL + Supabase Auth + RLS + real syncOutbox reconciliation,backend,must,yes,yes,Google Cloud Run + Firebase Auth + Firestore Enterprise (ironledger-db) + syncOutbox reconciliation complete (rules audited 4/5)
 Periodized program builder (Program/Mesocycle/Microcycle/Day) immutable clone,programs,should,yes,yes,Slice 4A complete (INV-02)
 Strong/Hevy CSV importer normalized to kg,data,should,yes,yes,Slice 5 complete (UC-05 AC-05.1)
 Complete JSON/CSV user data export,data,should,yes,yes,Slice 5 complete

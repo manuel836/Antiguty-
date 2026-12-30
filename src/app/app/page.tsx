@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, Database, Dumbbell, History, Settings } from "lucide-react";
+import { CloudSyncCard } from "@/features/cloud-sync/cloud-sync-card";
 import { ensureCatalogSeeded } from "@/entities/exercise/lib/catalog-seed";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import {
@@ -79,9 +80,9 @@ export default function AppOverviewPage() {
             : "Panel local offline-first"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
-          Todo el estado reside en IndexedDB en este dispositivo. La sincronización en la
-          nube con Supabase RLS se activará en el Slice 4 sin perder compatibilidad con
-          los UUID ya encolados.
+          Tus entrenamientos se guardan al instante en este dispositivo y funcionan sin
+          conexión. Inicia sesión con Google cuando quieras respaldarlos y mantenerlos
+          sincronizados entre dispositivos.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
@@ -143,6 +144,8 @@ export default function AppOverviewPage() {
         </div>
       </section>
 
+      <CloudSyncCard />
+
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-border bg-surface p-4">
           <p className="text-xs text-muted">Sesiones completadas</p>
@@ -173,7 +176,7 @@ export default function AppOverviewPage() {
         </article>
 
         <article className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-xs text-muted">Mutaciones locales en cola</p>
+          <p className="text-xs text-muted">Cambios pendientes de respaldo</p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground">
             {outboxCount}
           </p>
@@ -194,9 +197,8 @@ export default function AppOverviewPage() {
             Capacidades offline activas: registro de series, e1RM,{" "}
             <em>Net Progression</em>, Doble Progresión, mapa muscular 2D,{" "}
             <em>Smart Swap</em>, programas periodizados con clon inmutable (INV-02),
-            importador CSV Strong/Hevy, exportación JSON/CSV y calculadoras SEO. El
-            motor de reconciliación <code>syncOutbox</code> está listo para conectarse a
-            Supabase RLS al aportar credenciales.
+            peso corporal con tendencia EMA, evaluación nutricional segura, coaching
+            local, importador CSV Strong/Hevy, exportación JSON/CSV y calculadoras SEO.
           </p>
         </div>
       </div>
