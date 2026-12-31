@@ -2,52 +2,52 @@
 
 :root {
   color-scheme: light;
-  --canvas: oklch(0.9818 0.0054 95.1);
+  --canvas: oklch(0.9700 0.0065 95.0);
   --surface: oklch(1.0000 0.0000 89.9);
   --elevated: oklch(1.0000 0.0000 89.9);
-  --subtle: oklch(0.9515 0.0067 97.4);
-  --surface-hover: oklch(0.9680 0.0050 96.0);
-  --foreground: oklch(0.1998 0.0086 264.4);
-  --foreground-secondary: oklch(0.3934 0.0255 264.2);
-  --muted: oklch(0.4670 0.0294 265.3);
-  --accent: oklch(0.4882 0.2172 264.4);
-  --accent-fill: oklch(0.4882 0.2172 264.4);
-  --accent-subtle: color-mix(in oklch, var(--accent) 10%, var(--surface));
-  --on-accent: oklch(1.0000 0.0000 89.9);
-  --positive: oklch(0.4767 0.0799 185.6);
-  --positive-subtle: oklch(0.9562 0.0150 186.7);
-  --warning: oklch(0.4794 0.1194 54.5);
-  --warning-subtle: oklch(0.9665 0.0199 70.0);
-  --danger: oklch(0.5003 0.1821 29.5);
-  --danger-subtle: oklch(0.9563 0.0186 21.6);
-  --border: oklch(0.8754 0.0111 95.2);
-  --border-strong: oklch(0.5552 0.0296 266.4);
-  --ring: oklch(0.4882 0.2172 264.4);
+  --subtle: oklch(0.9380 0.0085 95.0);
+  --surface-hover: oklch(0.9560 0.0070 95.0);
+  --foreground: oklch(0.1750 0.0040 264.0);
+  --foreground-secondary: oklch(0.3650 0.0100 264.0);
+  --muted: oklch(0.4550 0.0120 264.0);
+  --accent: oklch(0.5150 0.1750 42.0);
+  --accent-fill: oklch(0.6950 0.2050 43.0);
+  --accent-subtle: color-mix(in oklch, var(--accent-fill) 11%, var(--surface));
+  --on-accent: oklch(0.1450 0.0030 264.0);
+  --positive: oklch(0.4650 0.0980 168.0);
+  --positive-subtle: oklch(0.9520 0.0180 168.0);
+  --warning: oklch(0.4850 0.1250 58.0);
+  --warning-subtle: oklch(0.9640 0.0220 72.0);
+  --danger: oklch(0.5050 0.1880 26.0);
+  --danger-subtle: oklch(0.9560 0.0200 22.0);
+  --border: oklch(0.8850 0.0090 95.0);
+  --border-strong: oklch(0.5150 0.0080 95.0);
+  --ring: oklch(0.6200 0.1950 43.0);
 }
 
 .dark {
   color-scheme: dark;
-  --canvas: oklch(0.1864 0.0088 264.3);
-  --surface: oklch(0.2217 0.0126 264.3);
-  --elevated: oklch(0.2440 0.0145 264.3);
-  --subtle: oklch(0.2639 0.0161 264.2);
-  --surface-hover: oklch(0.2480 0.0150 264.2);
-  --foreground: oklch(0.9635 0.0067 97.4);
-  --foreground-secondary: oklch(0.8443 0.0149 264.5);
-  --muted: oklch(0.7110 0.0250 264.4);
-  --accent: oklch(0.7137 0.1434 254.6);
-  --accent-fill: oklch(0.4882 0.2172 264.4);
-  --accent-subtle: color-mix(in oklch, var(--accent) 16%, var(--surface));
-  --on-accent: oklch(1.0000 0.0000 89.9);
-  --positive: oklch(0.7845 0.1325 181.9);
-  --positive-subtle: oklch(0.2649 0.0304 188.5);
+  --canvas: oklch(0.1420 0.0025 264.0);
+  --surface: oklch(0.1860 0.0045 264.0);
+  --elevated: oklch(0.2180 0.0055 264.0);
+  --subtle: oklch(0.2360 0.0065 264.0);
+  --surface-hover: oklch(0.2120 0.0055 264.0);
+  --foreground: oklch(0.9700 0.0050 95.0);
+  --foreground-secondary: oklch(0.8320 0.0080 264.0);
+  --muted: oklch(0.6780 0.0110 264.0);
+  --accent: oklch(0.7350 0.1850 45.0);
+  --accent-fill: oklch(0.6950 0.2050 43.0);
+  --accent-subtle: color-mix(in oklch, var(--accent-fill) 14%, var(--surface));
+  --on-accent: oklch(0.1420 0.0025 264.0);
+  --positive: oklch(0.8250 0.1550 165.0);
+  --positive-subtle: oklch(0.2450 0.0360 168.0);
   --warning: oklch(0.8369 0.1644 84.4);
-  --warning-subtle: oklch(0.2627 0.0357 74.2);
-  --danger: oklch(0.7106 0.1661 22.2);
-  --danger-subtle: oklch(0.2469 0.0467 21.0);
-  --border: oklch(0.3244 0.0229 264.2);
-  --border-strong: oklch(0.5923 0.0310 265.3);
-  --ring: oklch(0.7137 0.1434 254.6);
+  --warning-subtle: oklch(0.2550 0.0360 74.0);
+  --danger: oklch(0.7050 0.1750 22.0);
+  --danger-subtle: oklch(0.2450 0.0480 22.0);
+  --border: oklch(0.2680 0.0080 264.0);
+  --border-strong: oklch(0.5680 0.0120 264.0);
+  --ring: oklch(0.7350 0.1850 45.0);
 }
 
 @theme inline {
@@ -96,7 +96,7 @@
   }
 
   ::selection {
-    background-color: color-mix(in oklch, var(--accent-fill) 28%, transparent);
+    background-color: color-mix(in oklch, var(--accent-fill) 32%, transparent);
     color: var(--foreground);
   }
 
@@ -125,6 +125,29 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+}
+
+/* Superficies atléticas mecanizadas (Obsidiana & Naranja Forja) */
+.il-surface {
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
+.il-hero-forge {
+  background-image: radial-gradient(
+    115% 110% at 0% 0%,
+    color-mix(in oklch, var(--accent-fill) 22%, transparent),
+    transparent 62%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--accent) 28%, transparent);
+}
+
+.il-hero-live {
+  background-image: radial-gradient(
+    115% 110% at 100% 0%,
+    color-mix(in oklch, var(--positive) 18%, transparent),
+    transparent 60%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--positive) 28%, transparent);
 }
 
 @keyframes il-enter {

@@ -9,22 +9,22 @@ export const APP_TAGLINE =
 export const HEALTH_DISCLAIMER =
   "Aviso informativo: IronLedger es una herramienta de registro y seguimiento de entrenamiento. Los cálculos de e1RM, sugerencias de carga y etiquetas de limitaciones no constituyen consejo, diagnóstico ni tratamiento médico.";
 
-export const THEME_CANVAS_RGB = "rgb(17, 19, 23)";
-export const THEME_CANVAS_LIGHT_RGB = "rgb(250, 249, 245)";
+export const THEME_CANVAS_RGB = "rgb(10, 10, 11)";
+export const THEME_CANVAS_LIGHT_RGB = "rgb(246, 245, 240)";
 
 /**
- * Equivalentes RGB exactos de replica/design/tokens.json (tema oscuro + shared)
+ * Equivalentes RGB exactos de replica/design/tokens.json (Obsidiana & Naranja Forja)
  * para renderizadores de imagen fuera de CSS (p. ej. next/og Satori).
  */
 export const OG_IMAGE_PALETTE = {
-  canvas: "rgb(17, 19, 23)",
-  surface: "rgb(24, 27, 33)",
-  subtle: "rgb(33, 37, 45)",
-  foreground: "rgb(244, 243, 238)",
-  secondary: "rgb(199, 204, 214)",
-  accentFill: "rgb(29, 78, 216)",
-  accentText: "rgb(96, 165, 250)",
-  positiveText: "rgb(45, 212, 191)",
-  borderStrong: "rgb(117, 126, 145)",
-  onAccent: "rgb(255, 255, 255)",
+  canvas: "rgb(10, 10, 11)",
+  surface: "rgb(19, 19, 22)",
+  subtle: "rgb(30, 30, 35)",
+  foreground: "rgb(247, 246, 242)",
+  secondary: "rgb(198, 198, 204)",
+  accentFill: "rgb(255, 107, 26)",
+  accentText: "rgb(255, 122, 47)",
+  positiveText: "rgb(46, 230, 166)",
+  borderStrong: "rgb(118, 118, 130)",
+  onAccent: "rgb(10, 10, 11)",
 } as const;

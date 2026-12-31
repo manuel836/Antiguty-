@@ -88,17 +88,17 @@ export function RestTimerDock({
     <aside
       aria-label="Temporizador de descanso"
       data-testid="rest-timer-dock"
-      className="fixed right-0 bottom-14 left-0 z-25 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] sm:px-6 lg:bottom-4 lg:left-60"
+      className="fixed right-0 bottom-14 left-0 z-25 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] sm:px-6 lg:bottom-4 lg:left-64"
     >
       <div
         className={cn(
-          "mx-auto max-w-5xl overflow-hidden rounded-2xl border shadow-lg",
+          "il-surface mx-auto max-w-5xl overflow-hidden rounded-2xl border backdrop-blur-md",
           isDone
-            ? "border-positive/40 bg-positive-subtle text-positive"
-            : "border-border-strong/70 bg-surface text-foreground",
+            ? "border-positive/50 bg-positive-subtle text-positive"
+            : "border-accent/45 bg-elevated/95 text-foreground",
         )}
       >
-        <div className="h-1 w-full bg-subtle">
+        <div className="h-1.5 w-full bg-subtle">
           <div
             className={cn(
               "h-full w-full origin-left transition-transform duration-300 ease-out",
@@ -108,9 +108,9 @@ export function RestTimerDock({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-subtle text-accent">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-subtle text-accent">
               {isDone ? (
                 <CheckCircle2 aria-hidden="true" className="h-5 w-5 text-positive" />
               ) : (
@@ -120,7 +120,10 @@ export function RestTimerDock({
             <div className="min-w-0">
               <p
                 data-testid="rest-timer-clock"
-                className="font-mono text-xl font-bold leading-none tabular-nums"
+                className={cn(
+                  "font-mono text-2xl font-bold leading-none tracking-tight tabular-nums",
+                  isDone ? "text-positive" : "text-accent",
+                )}
               >
                 {isDone ? "00:00" : formatRestClock(remainingSeconds)}
               </p>

@@ -1071,14 +1071,14 @@ export function WorkoutLogger() {
         </section>
       ) : (
         <section className="flex flex-col gap-4">
-          <header className="rounded-2xl border border-border bg-surface p-4">
+          <header className="il-hero-live rounded-2xl border border-positive/35 bg-surface p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h1 className="truncate font-display text-xl font-semibold tracking-tight text-foreground">
+                <h1 className="truncate font-display text-2xl font-bold tracking-tight text-foreground">
                   {session.templateSnapshotName}
                 </h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-foreground-secondary">
-                  <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                  <span className="inline-flex items-center gap-1 font-mono font-bold tabular-nums text-positive">
                     <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                     {formatElapsed(session.startedAt, nowMs)}
                   </span>
@@ -1087,8 +1087,16 @@ export function WorkoutLogger() {
                     symbol={`${activeSummary.workingSetCount}`}
                     label="Trabajo"
                   />
+                  {activeSummary.workingVolumeKg > 0 ? (
+                    <span className="font-mono font-semibold tabular-nums text-foreground">
+                      {formatWeightDisplay(
+                        activeSummary.workingVolumeKg,
+                        prefs.weightUnit,
+                      )}
+                    </span>
+                  ) : null}
                   {wakeLock.isSupported && prefs.keepScreenAwake ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-xs text-foreground-secondary">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-subtle px-2.5 py-1 text-xs text-foreground-secondary">
                       <Smartphone aria-hidden="true" className="h-3 w-3" />
                       {wakeLock.isActive ? "Pantalla activa" : "Pantalla lista"}
                     </span>

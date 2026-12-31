@@ -302,16 +302,25 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 <span data-testid="outbox-status-badge" className="shrink-0">
                   {isOnline ? (
-                    <StatusBadge
-                      tone={outboxCount > 0 ? "warning" : "positive"}
-                      symbol={outboxCount > 0 ? `${outboxCount}` : "✓"}
-                      label={outboxCount > 0 ? "En cola" : "Local listo"}
-                    />
+                    <span
+                      title={
+                        outboxCount > 0
+                          ? `${outboxCount} registros guardados en este dispositivo`
+                          : "Todos tus datos están guardados localmente"
+                      }
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground-secondary"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full bg-positive"
+                      />
+                      <span>Guardado</span>
+                    </span>
                   ) : (
                     <StatusBadge
                       tone="offline"
                       symbol={`${outboxCount}`}
-                      label="Offline · cola"
+                      label="Offline"
                     />
                   )}
                 </span>

@@ -1,6 +1,6 @@
 # DESIGN.md — Sistema de Diseño de IronLedger
 
-Fuente única de verdad visual para **IronLedger** (PWA de entrenamiento de fuerza offline-first). Identidad propia basada en neutros **Grafito / Marfil** con acento **Azul Cobalto** y semántica sobria (**Teal**, **Ámbar**, **Carmesí**), completamente diferenciada de paletas verdes del nicho.
+Fuente única de verdad visual para **IronLedger** (PWA de entrenamiento de fuerza offline-first). Identidad deportiva propia **Obsidiana & Naranja Forja** (negro mate profundo, tiza cálida y acento Naranja Forja de alto impacto con tinta oscura de contraste AAA), diferenciada de paletas genéricas azul SaaS y de las paletas verdes del nicho.
 
 Los equivalentes HEX auditables residen en `replica/design/tokens.json` (49 pares verificados con `contrast.py`: **0 fallos WCAG 2.2 AA**).
 
@@ -8,39 +8,37 @@ Los equivalentes HEX auditables residen en `replica/design/tokens.json` (49 pare
 
 | Token CSS | Propósito | Modo Claro (`:root`) | Modo Oscuro (`.dark`, default gimnasio) |
 | :--- | :--- | :--- | :--- |
-| `--canvas` | Fondo principal de la app | `oklch(0.9818 0.0054 95.1)` | `oklch(0.1864 0.0088 264.3)` |
-| `--surface` | Tarjetas, paneles y filas elevadas | `oklch(1.0000 0.0000 89.9)` | `oklch(0.2217 0.0126 264.3)` |
-| `--subtle` | Inputs, badges neutros y hovers | `oklch(0.9515 0.0067 97.4)` | `oklch(0.2639 0.0161 264.2)` |
-| `--foreground` | Texto principal | `oklch(0.1998 0.0086 264.4)` | `oklch(0.9635 0.0067 97.4)` |
-| `--foreground-secondary` | Texto de apoyo | `oklch(0.3934 0.0255 264.2)` | `oklch(0.8443 0.0149 264.5)` |
-| `--muted` | Placeholders y metadatos | `oklch(0.4670 0.0294 265.3)` | `oklch(0.7110 0.0250 264.4)` |
-| `--accent` | Texto/iconos de énfasis | `oklch(0.4882 0.2172 264.4)` | `oklch(0.7137 0.1434 254.6)` |
-| `--accent-fill` | Botón primario (CTA) | `oklch(0.4882 0.2172 264.4)` | `oklch(0.4882 0.2172 264.4)` |
-| `--on-accent` | Texto sobre `--accent-fill` | `oklch(1.0000 0.0000 89.9)` | `oklch(1.0000 0.0000 89.9)` |
-| `--positive` | Progresión positiva / listo | `oklch(0.4767 0.0799 185.6)` | `oklch(0.7845 0.1325 181.9)` |
-| `--positive-subtle` | Fondo suave positivo | `oklch(0.9562 0.0150 186.7)` | `oklch(0.2649 0.0304 188.5)` |
-| `--warning` | Precaución / offline en cola | `oklch(0.4794 0.1194 54.5)` | `oklch(0.8369 0.1644 84.4)` |
-| `--warning-subtle` | Fondo suave precaución | `oklch(0.9665 0.0199 70.0)` | `oklch(0.2627 0.0357 74.2)` |
-| `--danger` | Evitar / retroceso / error | `oklch(0.5003 0.1821 29.5)` | `oklch(0.7106 0.1661 22.2)` |
-| `--danger-subtle` | Fondo suave peligro | `oklch(0.9563 0.0186 21.6)` | `oklch(0.2469 0.0467 21.0)` |
-| `--border` | Separadores sutiles | `oklch(0.8754 0.0111 95.2)` | `oklch(0.3244 0.0229 264.2)` |
-| `--border-strong` | Bordes de inputs y `:focus-visible` (`>= 3:1`) | `oklch(0.5552 0.0296 266.4)` | `oklch(0.5923 0.0310 265.3)` |
+| `--canvas` | Fondo principal de la app | `oklch(0.9700 0.0065 95.0)` | `oklch(0.1420 0.0025 264.0)` |
+| `--surface` | Tarjetas, paneles y filas elevadas | `oklch(1.0000 0.0000 89.9)` | `oklch(0.1860 0.0045 264.0)` |
+| `--elevated` | Modales y tarjetas destacadas | `oklch(1.0000 0.0000 89.9)` | `oklch(0.2180 0.0055 264.0)` |
+| `--subtle` | Inputs, pistas y badges neutros | `oklch(0.9380 0.0085 95.0)` | `oklch(0.2360 0.0065 264.0)` |
+| `--foreground` | Texto principal | `oklch(0.1750 0.0040 264.0)` | `oklch(0.9700 0.0050 95.0)` |
+| `--foreground-secondary` | Texto de apoyo | `oklch(0.3650 0.0100 264.0)` | `oklch(0.8320 0.0080 264.0)` |
+| `--muted` | Placeholders y metadatos | `oklch(0.4550 0.0120 264.0)` | `oklch(0.6780 0.0110 264.0)` |
+| `--accent` | Texto/iconos de énfasis (Naranja Forja / Cobre) | `oklch(0.5150 0.1750 42.0)` | `oklch(0.7350 0.1850 45.0)` |
+| `--accent-fill` | Botón primario CTA (Naranja Forja) | `oklch(0.6950 0.2050 43.0)` | `oklch(0.6950 0.2050 43.0)` |
+| `--on-accent` | Tinta oscura sobre `--accent-fill` (`> 7:1 AAA`) | `oklch(0.1450 0.0030 264.0)` | `oklch(0.1420 0.0025 264.0)` |
+| `--positive` | Progresión positiva / listo | `oklch(0.4650 0.0980 168.0)` | `oklch(0.8250 0.1550 165.0)` |
+| `--positive-subtle` | Fondo suave positivo | `oklch(0.9520 0.0180 168.0)` | `oklch(0.2450 0.0360 168.0)` |
+| `--warning` | Precaución / offline en cola | `oklch(0.4850 0.1250 58.0)` | `oklch(0.8369 0.1644 84.4)` |
+| `--warning-subtle` | Fondo suave precaución | `oklch(0.9640 0.0220 72.0)` | `oklch(0.2550 0.0360 74.0)` |
+| `--danger` | Evitar / retroceso / error | `oklch(0.5050 0.1880 26.0)` | `oklch(0.7050 0.1750 22.0)` |
+| `--danger-subtle` | Fondo suave peligro | `oklch(0.9560 0.0200 22.0)` | `oklch(0.2450 0.0480 22.0)` |
+| `--border` | Separadores hairline | `oklch(0.8850 0.0090 95.0)` | `oklch(0.2680 0.0080 264.0)` |
+| `--border-strong` | Bordes de inputs y `:focus-visible` (`>= 3:1`) | `oklch(0.5150 0.0080 95.0)` | `oklch(0.5680 0.0120 264.0)` |
 
-## 2. Tipografía y Numerales Tabulares
+## 2. Tipografía, Numerales Atléticos y Superficies
 
-- **Sans principal**: pila del sistema limpia (`ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`) sin bloqueo de descarga en modo avión; preparada para enlazar fuentes abiertas locales/Google Fonts cuando corresponda.
-- **Monospace / Cifras**: toda cifra de peso (`kg`/`lb`), repeticiones, `RIR`, `e1RM`, `Net Progression` y temporizador usa `tabular-nums` para evitar saltos horizontales durante la ejecución.
-- **Escala**:
-  - Título de vista: `1.5rem` (`text-2xl`), `font-semibold`, `tracking-tight`.
-  - Título de tarjeta / ejercicio: `1rem` (`text-base`), `font-semibold`.
-  - Cuerpo / controles de serie: `0.9375rem`–`1rem` (`text-[15px]`–`text-base`), legible a distancia de brazo en el gimnasio.
-  - Etiquetas / metadatos: `0.75rem`–`0.8125rem` (`text-xs`–`text-[13px]`).
+- **Display / Títulos**: `Space Grotesk` con tracking tenso (`-0.03em`) y peso audaz.
+- **Cuerpo / UI**: `Plus Jakarta Sans`, medida controlada (`65–75ch`).
+- **Cifras deportivas**: `JetBrains Mono` con `tabular-nums` en pesos (`kg`/`lb`), reps, `RIR`, `e1RM`, `Net Progression`, racha semanal y temporizador.
+- **Superficies mecanizadas**: `.il-surface` (borde superior especular de `1px`), `.il-hero-forge` y `.il-hero-live` (luz radial sutil sin degradados neón).
 
 ## 3. Ergonomía Táctil, Radios y Espaciado
 
-- **Objetivo táctil mínimo**: `44x44px` (`min-h-11 min-w-11`) en todos los controles interactivos (`Button`, selectores de serie, `±15 s`, confirmación y navegación).
-- **Radios**: `rounded-xl` (`12px`) en botones e inputs; `rounded-2xl` (`16px`) en tarjetas; `rounded-full` en `StatusBadge`.
-- **Viewport**: usar siempre `min-h-dvh` y `safe-area` insets (`viewport-fit=cover`). Nunca `100vh`.
+- **Objetivo táctil mínimo**: `44x44px` (`min-h-11 min-w-11`) en todos los controles interactivos.
+- **Radios**: `rounded-xl` (`12px`) en botones e inputs; `rounded-2xl` (`16px`) en tarjetas; `rounded-full` en `StatusBadge` e indicadores semanales.
+- **Viewport**: `min-h-dvh` y `safe-area` insets (`viewport-fit=cover`). Nunca `100vh`.
 
 ## 4. Indicadores Multi-Señal (WCAG 1.4.1)
 
@@ -58,5 +56,5 @@ Nunca comunicar estado únicamente con color. Todo indicador de `StatusBadge` co
 - Gradientes neón/púrpura decorativos sin función.
 - Emojis usados como iconos de interfaz (usar exclusivamente `lucide-react`).
 - Valores hexadecimales o clases crudas de Tailwind (`bg-blue-600`, `text-gray-500`) dentro de archivos `.tsx`.
-- Skeletons sin altura reservada que provoquen `CLS > 0.1`.
-- Ocultar errores de sincronización o convertir valores `null` de peso/esfuerzo en `0`.
+- Jerga interna de base de datos o cola de sincronización como KPI protagonista en la pantalla principal del atleta.
+- Tarjetas anidadas innecesarias o skeletons sin altura reservada que provoquen `CLS > 0.1`.

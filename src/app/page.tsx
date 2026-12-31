@@ -151,7 +151,7 @@ export default function HomePage() {
           {/* Firma visual: vista real de registro de fuerza */}
           <aside
             aria-label="Vista previa de una sesión en curso"
-            className="overflow-hidden rounded-2xl border border-border bg-surface"
+            className="il-hero-forge overflow-hidden rounded-2xl border border-accent/40 bg-surface"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 px-5 py-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">

@@ -7,12 +7,13 @@ export const cardVariants = cva(
   {
     variants: {
       variant: {
-        default: "border border-border bg-surface",
-        elevated: "border border-border bg-elevated",
+        default: "il-surface border border-border bg-surface",
+        elevated: "il-surface border border-border bg-elevated",
         interactive:
-          "border border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
-        accent: "border border-accent/40 bg-accent-subtle",
-        subtle: "border border-border/70 bg-subtle/55",
+          "il-surface border border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
+        accent: "il-hero-forge border border-accent/45 bg-surface",
+        live: "il-hero-live border border-positive/40 bg-surface",
+        subtle: "border border-border/80 bg-subtle/60",
         dashed: "border border-dashed border-border-strong/75 bg-surface",
       },
       padding: {
@@ -34,9 +35,9 @@ export interface CardProps
     VariantProps<typeof cardVariants> {}
 
 /**
- * Superficie arquitectónica única (Impeccable Operate mode):
- * declara la elevación una sola vez mediante capa de superficie + borde nítido,
- * evitando sombras difusas pesadas o tarjetas anidadas innecesarias.
+ * Superficie atlética mecanizada (Obsidiana & Naranja Forja):
+ * elevación táctil con brillo especular superior de 1px y variantes semánticas
+ * claras (accent = Naranja Forja, live = sesión activa en vivo).
  */
 export function Card({ className, variant, padding, ...props }: CardProps) {
   return (
@@ -66,9 +67,7 @@ export function CardBody({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("px-4 py-4 sm:px-5", className)} {...props} />
-  );
+  return <div className={cn("px-4 py-4 sm:px-5", className)} {...props} />;
 }
 
 export function CardFooter({
