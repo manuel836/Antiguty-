@@ -38,7 +38,6 @@
     ".next/types/**/*.ts",
     "vitest.config.ts",
     "playwright.config.ts",
-    "drizzle.config.ts",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [

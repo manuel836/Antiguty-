@@ -11,7 +11,7 @@ Construimos **IronLedger**, una aplicación web progresiva (PWA) **offline-first
 - Especificación funcional (el QUÉ): `@docs/PRD.md`
 - Modelo de datos, Sync Offline y Motores Matemáticos (el CÓMO): `@docs/DATA_MODEL.md`
 - Sistema de diseño y tokens visuales: `@DESIGN.md`
-- Registro de decisiones arquitectónicas: `@docs/adr/0001-stack-selection.md`
+- Registro de decisiones arquitectónicas: `@docs/adr/0001-stack-selection.md` y `@docs/adr/0002-firebase-cloud-run-backend.md`
 - Artefactos de investigación y paridad clean-room: `@replica/`
 
 ## 2. Stack Congelado (No sustituir sin aprobación explícita)
@@ -19,16 +19,16 @@ Construimos **IronLedger**, una aplicación web progresiva (PWA) **offline-first
 - **Framework**: Next.js 16 (App Router, Turbopack), React 19, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`).
 - **Estilos y UI**: Tailwind CSS v4 (tokens CSS semánticos + OKLCH), primitivas accesibles estilo `shadcn/ui`, iconos Lucide (`lucide-react`).
 - **PWA y Offline-First**: Serwist (`@serwist/turbopack` v9.6+ o `@serwist/next` si se compila con `--webpack`; **NUNCA** `next-pwa`), `Dexie.js` sobre IndexedDB con cola Outbox persistente (`syncOutbox`).
-- **Backend y DB**: PostgreSQL en Supabase + Drizzle ORM + Zod para validación de entrada/salida.
+- **Backend, Hosting y DB**: Google Cloud Run (`us-east1`) + Firebase Auth (Google Sign-In) + Cloud Firestore Enterprise (`ironledger-db`, reglas en `firestore.rules`) + Zod para validación de entrada/salida.
 - **Analítica visual**: Recharts para gráficos de progresión; `body-muscles` o `react-muscle-highlighter` para mapa anatómico SVG 2D.
-- **Testing**: Vitest (lógica pura y route handlers) + Playwright + `@axe-core/playwright` (E2E y accesibilidad WCAG 2.2 AA).
+- **Testing**: Vitest (lógica pura y persistencia local) + Playwright + `@axe-core/playwright` (E2E y accesibilidad WCAG 2.2 AA).
 - **Arquitectura de carpetas**: Feature-Sliced Design (FSD) unidireccional (`src/shared` → `src/entities` → `src/features` → `src/widgets` → `src/app`).
 
 ## 3. Límites Operacionales
 
 ### ALWAYS DO (Autoridad Autónoma)
 
-1. Verificar APIs de Next.js 16, Drizzle, Serwist o Supabase mediante documentación oficial o MCP (`context7` / `google-developer-knowledge`) antes de escribir código nuevo; nunca asumir sintaxis por memoria.
+1. Verificar APIs de Next.js 16, Firebase/Firestore o Serwist mediante documentación oficial o MCP (`context7` / `google-developer-knowledge`) antes de escribir código nuevo; nunca asumir sintaxis por memoria.
 2. Practicar TDD estricto en motores de cálculo (`src/entities/*/lib/`) y sincronización: escribir test fallido en Vitest, implementar código mínimo y refactorizar.
 3. Escribir toda mutación de entrenamiento primero en `Dexie.js` (IndexedDB) y encolar en `syncOutbox` antes de invocar red (`INV-01`).
 4. Almacenar todos los pesos internamente en kilogramos (`kg`) y convertir a `lb` únicamente en la capa de presentación/entrada (`INV-04`).
@@ -39,15 +39,15 @@ Construimos **IronLedger**, una aplicación web progresiva (PWA) **offline-first
 ### ASK FIRST (Requiere Aprobación Humana)
 
 1. Añadir o actualizar dependencias en `package.json`.
-2. Crear o alterar migraciones SQL / DDL o políticas RLS en PostgreSQL.
+2. Alterar reglas de seguridad en `firestore.rules` o contratos de base de datos en producción.
 3. Modificar contratos compartidos (`docs/PRD.md`, `docs/DATA_MODEL.md`, `DESIGN.md`) o archivos de autenticación/pagos.
-4. Ejecutar cualquier herramienta MCP con permisos de escritura sobre Supabase o servicios externos.
+4. Ejecutar acciones destructivas sobre servicios externos o infraestructura en la nube.
 
 ### NEVER DO (Prohibiciones Absolutas)
 
 1. Nunca copiar código HTML/CSS/JS, textos literales, colores de marca, logotipos ni activos de el referente comercial ni ningún competidor.
 2. Nunca descargar ni incrustar imágenes del repositorio `free-exercise-db` (usar únicamente su JSON de dominio público).
-3. Nunca exponer `SUPABASE_SERVICE_ROLE_KEY` en código cliente ni crear una tabla en PostgreSQL sin `ENABLE ROW LEVEL SECURITY` y políticas verificadas sobre `auth.uid()`.
+3. Nunca exponer claves privadas/service-role en código cliente ni publicar colecciones en Firestore sin aislamiento estricto por propietario (`request.auth.uid`) y validación de esquema en `firestore.rules`.
 4. Nunca usar valores hexadecimales fijos (`#...`) ni clases de color crudas (`bg-blue-600`, `text-slate-400`) en componentes `.tsx`; usar exclusivamente tokens semánticos de `@DESIGN.md`.
 5. Nunca modificar o debilitar aserciones en `tests/` para hacer pasar una implementación rota.
 6. Nunca dejar rutas falsas, datos simulados en handlers de producción ni comentarios `TODO`/`FIXME` en código entregado.

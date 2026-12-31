@@ -6,7 +6,7 @@ import { buttonVariants } from "@/shared/ui/button";
 
 export const metadata: Metadata = {
   title: "Política de Privacidad Local-First",
-  description: `Cómo protege ${APP_NAME} tus registros de entrenamiento, lesiones y preferencias con almacenamiento local en IndexedDB y aislamiento RLS.`,
+  description: `Cómo protege ${APP_NAME} tus registros de entrenamiento, lesiones y preferencias con almacenamiento local en IndexedDB y respaldo privado opcional en Firestore.`,
 };
 
 export default function PrivacyPage() {
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
             Política de Privacidad de {APP_NAME}
           </h1>
           <p className="mt-2 text-xs text-muted">
-            Última actualización: 23 de diciembre de 2026
+            Última actualización: 31 de diciembre de 2026
           </p>
 
           <div className="mt-6 space-y-5 text-sm leading-relaxed text-foreground-secondary">
@@ -48,10 +48,10 @@ export default function PrivacyPage() {
               </h2>
               <p>
                 Todos tus entrenamientos, series, programas periodizados,
-                limitaciones físicas y preferencias se almacenan localmente en tu
-                navegador mediante IndexedDB (<code>TrainingAppOfflineDB</code>) y{" "}
-                <code>localStorage</code>. En la versión actual local-first no se
-                envían tus series a servidores de terceros.
+                limitaciones físicas y preferencias se almacenan primero de forma
+                local en tu navegador mediante IndexedDB (<code>TrainingAppOfflineDB</code>) y{" "}
+                <code>localStorage</code>. Si entrenas sin cuenta, tus registros nunca
+                salen de tu dispositivo.
               </p>
             </section>
 
@@ -72,23 +72,24 @@ export default function PrivacyPage() {
                 3. Portabilidad y borrado bajo tu control
               </h2>
               <p>
-                Puedes exportar en cualquier momento tu historial completo en formato
-                JSON o CSV normalizado a kilogramos desde <strong>Ajustes</strong>.
-                Para eliminar tus datos locales basta con borrar los datos del sitio
-                en la configuración de tu navegador.
+                Puedes exportar y restaurar en cualquier momento tu historial completo
+                en formato JSON o exportar tus series en CSV normalizado a kilogramos
+                desde <strong>Ajustes</strong>. Al cerrar sesión, los registros
+                privados locales y tu perfil nutricional se limpian automáticamente del
+                navegador.
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h2 className="text-base font-semibold text-foreground">
-                4. Sincronización opcional en la nube (futura)
+                4. Sincronización privada opcional en la nube
               </h2>
               <p>
-                Cuando habilites la sincronización opcional con cuenta, cada tabla
-                en PostgreSQL aplica aislamiento estricto mediante{" "}
-                <em>Row Level Security (RLS)</em> basado en tu identificador{" "}
-                <code>auth.uid()</code>, de modo que ninguna otra cuenta pueda leer o
-                modificar tus registros.
+                Cuando eliges iniciar sesión con Google (Firebase Auth), tus
+                colecciones se respaldan en Cloud Firestore bajo reglas de seguridad
+                estrictas vinculadas a tu identificador autenticado (<code>ownerId</code>),
+                de modo que ninguna otra cuenta puede leer, listar ni modificar tus
+                registros.
               </p>
             </section>
           </div>
