@@ -13,6 +13,7 @@ import {
   EyeOff,
   Flame,
   LineChart,
+  Minus,
   Plus,
   Search,
   ShieldAlert,
@@ -348,6 +349,10 @@ export function WorkoutLogger() {
 
   const catalogById = useMemo(
     () => new Map(fullCatalog.map((item) => [item.id, item])),
+    [fullCatalog],
+  );
+  const catalogBySlug = useMemo(
+    () => new Map(fullCatalog.map((item) => [item.slug, item])),
     [fullCatalog],
   );
 
@@ -955,30 +960,55 @@ export function WorkoutLogger() {
                 Tus programas y plantillas ({savedTemplates.length})
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {savedTemplates.slice(0, 8).map((tpl) => (
-                  <article
-                    key={tpl.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4"
-                  >
-                    <div>
-                      <h3 className="text-base font-semibold text-foreground">
-                        {tpl.name}
-                      </h3>
-                      <p className="mt-1 font-mono text-xs text-muted">
-                        M{tpl.mesocycleIndex} · Sem {tpl.microcycleWeek} · Día{" "}
-                        {tpl.dayIndex} · {tpl.exercises.length} ejercicios
-                      </p>
-                    </div>
-                    <Button
-                      variant="primary"
-                      onClick={() => void handleStartSavedTemplate(tpl.id)}
-                      className="w-full"
+                {savedTemplates.slice(0, 8).map((tpl) => {
+                  const thumbs = tpl.exercises
+                    .slice(0, 4)
+                    .map(
+                      (item) =>
+                        catalogById.get(item.exerciseId) ??
+                        catalogBySlug.get(item.slug),
+                    )
+                    .filter((item): item is LocalExerciseRecord => Boolean(item));
+                  return (
+                    <article
+                      key={tpl.id}
+                      className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-border-strong"
                     >
-                      <Dumbbell aria-hidden="true" className="h-4 w-4" />
-                      Entrenar
-                    </Button>
-                  </article>
-                ))}
+                      <div className="p-4">
+                        {thumbs.length > 0 ? (
+                          <div className="mb-3 flex items-center gap-1.5">
+                            {thumbs.map((ex) => (
+                              <ExerciseImage
+                                key={ex.id}
+                                src={ex.imageStart}
+                                alt={ex.name}
+                                size="sm"
+                                className="h-10 w-10 rounded-lg"
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                        <h3 className="font-display text-base font-semibold text-foreground">
+                          {tpl.name}
+                        </h3>
+                        <p className="mt-1 font-mono text-xs tabular-nums text-muted">
+                          M{tpl.mesocycleIndex} · Sem {tpl.microcycleWeek} · Día{" "}
+                          {tpl.dayIndex} · {tpl.exercises.length} ejercicios
+                        </p>
+                      </div>
+                      <div className="border-t border-border/75 bg-subtle/35 p-3">
+                        <Button
+                          variant="primary"
+                          onClick={() => void handleStartSavedTemplate(tpl.id)}
+                          className="w-full"
+                        >
+                          <Dumbbell aria-hidden="true" className="h-4 w-4" />
+                          Entrenar
+                        </Button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           ) : null}
@@ -987,34 +1017,55 @@ export function WorkoutLogger() {
             <h2 className="mb-3 font-display text-base font-semibold text-foreground">
               Plantillas base
             </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {STARTER_WORKOUT_TEMPLATES.map((template) => (
-                <article
-                  key={template.id}
-                  className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-4"
-                >
-                  <div>
-                    <h3 className="text-base font-semibold text-foreground">
-                      {template.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-foreground-secondary">
-                      {template.subtitle}
-                    </p>
-                    <p className="mt-2 font-mono text-xs text-muted">
-                      {template.exercises.length} ejercicios
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    onClick={() => void handleStartTemplate(template)}
-                    data-testid={`start-template-${template.id}`}
-                    className="w-full"
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {STARTER_WORKOUT_TEMPLATES.map((template) => {
+                const thumbs = template.exercises
+                  .slice(0, 4)
+                  .map((item) => catalogBySlug.get(item.slug))
+                  .filter((item): item is LocalExerciseRecord => Boolean(item));
+                return (
+                  <article
+                    key={template.id}
+                    className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-border-strong"
                   >
-                    <Dumbbell aria-hidden="true" className="h-4 w-4" />
-                    Iniciar {template.name}
-                  </Button>
-                </article>
-              ))}
+                    <div className="p-4">
+                      {thumbs.length > 0 ? (
+                        <div className="mb-3 flex items-center gap-1.5">
+                          {thumbs.map((ex) => (
+                            <ExerciseImage
+                              key={ex.id}
+                              src={ex.imageStart}
+                              alt={ex.name}
+                              size="sm"
+                              className="h-10 w-10 rounded-lg"
+                            />
+                          ))}
+                        </div>
+                      ) : null}
+                      <h3 className="font-display text-base font-semibold text-foreground">
+                        {template.name}
+                      </h3>
+                      <p className="mt-1 text-sm text-foreground-secondary">
+                        {template.subtitle}
+                      </p>
+                      <p className="mt-2 font-mono text-xs tabular-nums text-muted">
+                        {template.exercises.length} ejercicios
+                      </p>
+                    </div>
+                    <div className="border-t border-border/75 bg-subtle/35 p-3">
+                      <Button
+                        variant="secondary"
+                        onClick={() => void handleStartTemplate(template)}
+                        data-testid={`start-template-${template.id}`}
+                        className="w-full"
+                      >
+                        <Dumbbell aria-hidden="true" className="h-4 w-4" />
+                        Iniciar {template.name}
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -1239,13 +1290,41 @@ export function WorkoutLogger() {
                       )
                     : null;
 
+                const exerciseWorkingSets = logged.filter((s) => !s.isWarmup);
+                const exerciseVolumeKg = exerciseWorkingSets.reduce((acc, s) => {
+                  const load = exercise.isBodyweight
+                    ? (s.addedBodyweightKg ?? 0)
+                    : (s.weightKg ?? 0);
+                  return acc + load * (s.reps ?? 0);
+                }, 0);
+                const stepUnitDisplay =
+                  prefs.weightUnit === "lb"
+                    ? 5
+                    : exercise.weightIncrementKg && exercise.weightIncrementKg > 0
+                      ? exercise.weightIncrementKg
+                      : 2.5;
+                const handleStepWeight = (direction: -1 | 1) => {
+                  const raw =
+                    draft.weightInput.trim() !== ""
+                      ? draft.weightInput
+                      : (hint?.displayWeight ?? "0");
+                  const parsed = Number(raw.replace(",", "."));
+                  const base = Number.isFinite(parsed) ? parsed : 0;
+                  const next = Math.max(
+                    0,
+                    Math.round((base + direction * stepUnitDisplay) * 100) / 100,
+                  );
+                  updateDraft(exercise, { weightInput: String(next) });
+                };
+
                 return (
                   <article
                     key={exercise.exerciseId}
                     data-testid={`exercise-card-${exercise.slug}`}
-                    className="rounded-2xl border border-border bg-surface p-4"
+                    className="overflow-hidden rounded-2xl border border-border bg-surface"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    {/* Banda superior: ilustración, título, métricas en vivo y acciones rápidas */}
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/75 px-4 py-3.5 sm:px-5">
                       <div className="flex min-w-0 items-start gap-3">
                         {catalogRecord ? (
                           <button
@@ -1263,17 +1342,29 @@ export function WorkoutLogger() {
                           </button>
                         ) : null}
                         <div className="min-w-0">
-                          <h2 className="wrap-break-word text-base font-semibold text-foreground">
+                          <h2 className="wrap-break-word font-display text-base font-semibold leading-snug text-foreground">
                             {catalogRecord?.name ?? exercise.exerciseName}
                           </h2>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                             <span>{formatEquipmentEsMx(exercise.equipment)}</span>
+                            <span>
+                              · {exercise.restSeconds ?? prefs.defaultRestSeconds}s
+                            </span>
+                            <span className="font-mono tabular-nums text-foreground-secondary">
+                              · {exerciseWorkingSets.length}/{exercise.targetSets} series
+                            </span>
+                            {exerciseVolumeKg > 0 ? (
+                              <span className="font-mono tabular-nums text-foreground-secondary">
+                                ·{" "}
+                                {formatWeightDisplay(
+                                  exerciseVolumeKg,
+                                  prefs.weightUnit,
+                                )}
+                              </span>
+                            ) : null}
                             {exercise.isUnilateral ? (
                               <StatusBadge tone="accent" label="Unilateral L/R" />
                             ) : null}
-                            <span>
-                              · Descanso {exercise.restSeconds ?? prefs.defaultRestSeconds}s
-                            </span>
                           </div>
                         </div>
                       </div>
@@ -1321,12 +1412,12 @@ export function WorkoutLogger() {
                       <div
                         data-testid={`limitation-warning-${exercise.slug}`}
                         className={cn(
-                          "mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs",
+                          "flex flex-wrap items-center justify-between gap-2 border-b border-border/75 px-4 py-2.5 text-xs sm:px-5",
                           limitationEval.status === "avoid"
                             ? "bg-danger-subtle text-danger"
                             : limitationEval.status === "caution"
                               ? "bg-warning-subtle text-warning"
-                              : "bg-subtle/80 text-foreground-secondary",
+                              : "bg-subtle/75 text-foreground-secondary",
                         )}
                       >
                         <div className="flex min-w-0 flex-col gap-1">
@@ -1366,7 +1457,7 @@ export function WorkoutLogger() {
                     {liveProgression && liveProgression.pairs.length > 0 ? (
                       <div
                         data-testid={`net-progression-badge-${exercise.slug}`}
-                        className="mt-3 flex flex-wrap items-center gap-2"
+                        className="flex flex-wrap items-center gap-2 border-b border-border/75 bg-subtle/25 px-4 py-2 sm:px-5"
                       >
                         {(() => {
                           const meta = getNetProgressionBadgeMeta(
@@ -1383,16 +1474,32 @@ export function WorkoutLogger() {
                         })()}
                         {exercise.isUnilateral && liveProgression.byLimb.left ? (
                           <StatusBadge
-                            tone={getNetProgressionBadgeMeta(liveProgression.byLimb.left.score).tone}
-                            icon={getNetProgressionBadgeMeta(liveProgression.byLimb.left.score).icon}
+                            tone={
+                              getNetProgressionBadgeMeta(
+                                liveProgression.byLimb.left.score,
+                              ).tone
+                            }
+                            icon={
+                              getNetProgressionBadgeMeta(
+                                liveProgression.byLimb.left.score,
+                              ).icon
+                            }
                             symbol={`L ${getNetProgressionBadgeMeta(liveProgression.byLimb.left.score).symbol}`}
                             label="Izq."
                           />
                         ) : null}
                         {exercise.isUnilateral && liveProgression.byLimb.right ? (
                           <StatusBadge
-                            tone={getNetProgressionBadgeMeta(liveProgression.byLimb.right.score).tone}
-                            icon={getNetProgressionBadgeMeta(liveProgression.byLimb.right.score).icon}
+                            tone={
+                              getNetProgressionBadgeMeta(
+                                liveProgression.byLimb.right.score,
+                              ).tone
+                            }
+                            icon={
+                              getNetProgressionBadgeMeta(
+                                liveProgression.byLimb.right.score,
+                              ).icon
+                            }
                             symbol={`R ${getNetProgressionBadgeMeta(liveProgression.byLimb.right.score).symbol}`}
                             label="Der."
                           />
@@ -1403,7 +1510,7 @@ export function WorkoutLogger() {
                     {doubleProgression ? (
                       <div
                         data-testid={`double-progression-banner-${exercise.slug}`}
-                        className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle/80 px-3 py-2.5 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-border/75 bg-accent-subtle/60 px-4 py-2.5 text-xs sm:px-5"
                       >
                         <div className="flex min-w-0 items-start gap-2">
                           <Sparkles
@@ -1444,9 +1551,10 @@ export function WorkoutLogger() {
                       </div>
                     ) : null}
 
+                    {/* Libro mayor tabular de series registradas (sin cajas anidadas) */}
                     {logged.length > 0 ? (
                       <ul
-                        className="mt-3 divide-y divide-border/70 overflow-hidden rounded-xl bg-subtle/45"
+                        className="divide-y divide-border/65 border-b border-border/75"
                         aria-label={
                           catalogRecord?.nameEn &&
                           catalogRecord.nameEn.toLowerCase() !==
@@ -1469,9 +1577,10 @@ export function WorkoutLogger() {
                       </ul>
                     ) : null}
 
-                    <div className="mt-4 rounded-xl bg-subtle/75 p-3">
+                    {/* Banda inferior de registro táctil con steppers +/- */}
+                    <div className="bg-subtle/40 px-4 py-3.5 sm:px-5">
                       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Button
                             variant="secondary"
                             size="default"
@@ -1497,7 +1606,9 @@ export function WorkoutLogger() {
                               className="flex items-center gap-1"
                             >
                               <Button
-                                variant={draft.limbSide === "left" ? "primary" : "secondary"}
+                                variant={
+                                  draft.limbSide === "left" ? "primary" : "secondary"
+                                }
                                 size="default"
                                 aria-pressed={draft.limbSide === "left"}
                                 onClick={() =>
@@ -1508,7 +1619,9 @@ export function WorkoutLogger() {
                                 Izq (L)
                               </Button>
                               <Button
-                                variant={draft.limbSide === "right" ? "primary" : "secondary"}
+                                variant={
+                                  draft.limbSide === "right" ? "primary" : "secondary"
+                                }
                                 size="default"
                                 aria-pressed={draft.limbSide === "right"}
                                 onClick={() =>
@@ -1520,6 +1633,31 @@ export function WorkoutLogger() {
                               </Button>
                             </div>
                           ) : null}
+
+                          <div
+                            role="group"
+                            aria-label={`Ajuste rápido de peso (±${stepUnitDisplay} ${prefs.weightUnit})`}
+                            className="flex items-center gap-1"
+                          >
+                            <Button
+                              variant="secondary"
+                              size="icon"
+                              aria-label={`Restar ${stepUnitDisplay} ${prefs.weightUnit}`}
+                              onClick={() => handleStepWeight(-1)}
+                              className="h-11 w-11 text-xs"
+                            >
+                              <Minus aria-hidden="true" className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="icon"
+                              aria-label={`Sumar ${stepUnitDisplay} ${prefs.weightUnit}`}
+                              onClick={() => handleStepWeight(1)}
+                              className="h-11 w-11 text-xs"
+                            >
+                              <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </div>
 
                         {hint ? (
@@ -1535,22 +1673,24 @@ export function WorkoutLogger() {
                         ) : null}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto]">
-                        <Button
-                          variant="secondary"
-                          size="default"
-                          data-testid={`autofill-set-btn-${exercise.slug}`}
-                          onClick={() =>
-                            updateDraft(exercise, autofillSetDraft(draft, hint))
-                          }
-                          aria-label={`Autorrellenar serie ${draft.isWarmup ? "de calentamiento" : nextSetNumber} desde previo`}
-                          className="font-mono text-sm font-bold"
-                        >
-                          {draft.isWarmup ? "C" : nextSetNumber}
-                        </Button>
+                      <div className="grid grid-cols-[auto_1fr_1fr_1fr] gap-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto]">
+                        <div className="flex items-end">
+                          <Button
+                            variant="secondary"
+                            size="icon"
+                            data-testid={`autofill-set-btn-${exercise.slug}`}
+                            onClick={() =>
+                              updateDraft(exercise, autofillSetDraft(draft, hint))
+                            }
+                            aria-label={`Autorrellenar serie ${draft.isWarmup ? "de calentamiento" : nextSetNumber} desde previo`}
+                            className="h-11 w-11 font-mono text-sm font-bold"
+                          >
+                            {draft.isWarmup ? "C" : nextSetNumber}
+                          </Button>
+                        </div>
 
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-medium text-foreground-secondary">
+                        <label className="flex min-w-0 flex-col gap-1">
+                          <span className="truncate text-[11px] font-medium text-foreground-secondary">
                             {exercise.isBodyweight
                               ? `Lastre (+${prefs.weightUnit})`
                               : `Peso (${prefs.weightUnit})`}
@@ -1564,12 +1704,12 @@ export function WorkoutLogger() {
                             onChange={(e) =>
                               updateDraft(exercise, { weightInput: e.target.value })
                             }
-                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-2.5 font-mono text-base tabular-nums text-foreground placeholder:text-muted focus:border-accent"
                           />
                         </label>
 
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-medium text-foreground-secondary">
+                        <label className="flex min-w-0 flex-col gap-1">
+                          <span className="truncate text-[11px] font-medium text-foreground-secondary">
                             Reps
                           </span>
                           <input
@@ -1587,12 +1727,12 @@ export function WorkoutLogger() {
                             onChange={(e) =>
                               updateDraft(exercise, { repsInput: e.target.value })
                             }
-                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-2.5 font-mono text-base tabular-nums text-foreground placeholder:text-muted focus:border-accent"
                           />
                         </label>
 
-                        <label className="flex flex-col gap-1">
-                          <span className="text-[11px] font-medium text-foreground-secondary">
+                        <label className="flex min-w-0 flex-col gap-1">
+                          <span className="truncate text-[11px] font-medium text-foreground-secondary">
                             {prefs.effortScale.toUpperCase()} (0-10/F)
                           </span>
                           <input
@@ -1607,11 +1747,11 @@ export function WorkoutLogger() {
                             onChange={(e) =>
                               updateDraft(exercise, { effortInput: e.target.value })
                             }
-                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-2.5 font-mono text-base tabular-nums text-foreground placeholder:text-muted focus:border-accent"
                           />
                         </label>
 
-                        <div className="col-span-2 flex items-end sm:col-span-1">
+                        <div className="col-span-4 flex items-end sm:col-span-1">
                           <Button
                             variant="primary"
                             data-testid={`confirm-set-btn-${exercise.slug}`}

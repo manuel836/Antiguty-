@@ -254,7 +254,7 @@ export const STARTER_WORKOUT_TEMPLATES: StarterTemplateDefinition[] = [
   {
     id: "starter-lower-hypertrophy",
     name: "Tren Inferior Hipertrofia",
-    subtitle: "Sentadilla con barra, peso muerto rumano y zancada búlgara unilateral",
+    subtitle: "Sentadilla con barra, peso muerto rumano y desplante búlgaro unilateral",
     exercises: [
       {
         slug: "barbell-squat",

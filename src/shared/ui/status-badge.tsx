@@ -23,7 +23,7 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   warning: "border-warning/30 bg-warning-subtle text-warning",
   danger: "border-danger/30 bg-danger-subtle text-danger",
   neutral: "border-border-strong/40 bg-subtle text-foreground-secondary",
-  accent: "border-accent/30 bg-subtle text-accent",
+  accent: "border-accent/35 bg-accent-subtle text-accent",
   offline: "border-warning/30 bg-warning-subtle text-warning",
 };
 

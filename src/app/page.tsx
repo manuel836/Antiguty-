@@ -15,7 +15,7 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 
 const PROOF_METRICS = [
   { value: "100%", label: "Operación sin señal" },
-  { value: "kg / lb", label: "Precisión sin pérdida" },
+  { value: "708", label: "Ejercicios ilustrados MX" },
   { value: "1.0 / 0.5", label: "Crédito muscular real" },
   { value: "$0", label: "Sin muro de suscripción" },
 ];
@@ -151,24 +151,36 @@ export default function HomePage() {
           {/* Firma visual: vista real de registro de fuerza */}
           <aside
             aria-label="Vista previa de una sesión en curso"
-            className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
+            className="overflow-hidden rounded-2xl border border-border bg-surface"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 pb-4">
-              <div className="min-w-0">
-                <p className="font-display text-lg font-semibold tracking-tight text-foreground">
-                  Torso Fuerza · Press Banca
-                </p>
-                <p className="mt-0.5 text-xs text-muted">
-                  Ejemplo de sesión · Guardado local instantáneo
-                </p>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 px-5 py-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-border bg-subtle">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/exercises/flat/bench-press-start.webp"
+                    alt="Ilustración de press de banca plano con barra"
+                    width={48}
+                    height={48}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                    Torso Fuerza · Press Banca
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Ejemplo de sesión · Guardado local instantáneo
+                  </p>
+                </div>
               </div>
               <StatusBadge tone="positive" symbol="+2 ▲" label="Mejora" />
             </div>
 
-            <div className="divide-y divide-border/70 text-sm">
+            <div className="divide-y divide-border/70 px-5 text-sm sm:px-6">
               <div className="flex items-center justify-between gap-3 py-3">
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-subtle font-mono text-xs font-bold tabular-nums text-foreground-secondary">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-subtle font-mono text-xs font-bold tabular-nums text-foreground-secondary">
                     1
                   </span>
                   <span className="font-mono font-semibold tabular-nums text-foreground">
@@ -180,7 +192,7 @@ export default function HomePage() {
 
               <div className="flex items-center justify-between gap-3 py-3">
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-accent-fill/15 font-mono text-xs font-bold tabular-nums text-accent">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-accent/35 bg-accent-subtle font-mono text-xs font-bold tabular-nums text-accent">
                     2
                   </span>
                   <span className="font-mono font-semibold tabular-nums text-foreground">
@@ -191,15 +203,15 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border/80 pt-4">
-              <div className="rounded-xl bg-subtle/75 px-3.5 py-2.5">
-                <p className="text-[11px] text-muted">1RM estimado</p>
+            <div className="grid grid-cols-2 divide-x divide-border border-t border-border/80 bg-subtle/30">
+              <div className="px-5 py-3.5 sm:px-6">
+                <p className="text-[11px] font-medium text-muted">1RM estimado</p>
                 <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-foreground">
                   124.0 kg
                 </p>
               </div>
-              <div className="rounded-xl bg-subtle/75 px-3.5 py-2.5">
-                <p className="flex items-center gap-1.5 text-[11px] text-muted">
+              <div className="px-5 py-3.5 sm:px-6">
+                <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
                   <Timer aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
                   Descanso activo
                 </p>
@@ -209,11 +221,11 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-subtle">
-              <div className="h-full w-3/4 rounded-full bg-accent-fill" />
+            <div className="h-1 w-full bg-subtle">
+              <div className="h-full w-3/4 bg-accent-fill" />
             </div>
 
-            <div className="mt-3 flex items-center justify-between text-xs text-foreground-secondary">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-surface px-5 py-3 text-xs text-foreground-secondary sm:px-6">
               <span>Doble progresión: subir a 105 kg al completar 3×6</span>
               <span className="font-medium text-positive">Listo sin señal</span>
             </div>

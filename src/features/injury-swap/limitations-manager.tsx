@@ -19,6 +19,9 @@ import {
   type LocalLimitationRecord,
 } from "@/shared/db/local-db";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { FieldLabel, Input, Select } from "@/shared/ui/form-controls";
+import { PageHeader } from "@/shared/ui/page-header";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { AnalyticsSubnav } from "@/widgets/analytics-subnav/analytics-subnav";
 import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
@@ -103,71 +106,52 @@ export function LimitationsManager() {
   return (
     <div className="flex flex-col gap-6">
       <AnalyticsSubnav current="/app/limitations" />
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-5">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-            Lesiones y limitaciones
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
-            Configura advertencias no bloqueantes y reemplazos seguros etiquetando
-            ejercicios sin datos anatómicos completos como cobertura desconocida.
-          </p>
-        </div>
-        <Link
-          href="/app/workout"
-          prefetch={false}
-          className={buttonVariants({ variant: "secondary" })}
-        >
-          <Dumbbell aria-hidden="true" className="h-4 w-4" />
-          Entrenar
-        </Link>
-      </header>
+      <PageHeader
+        title="Lesiones y limitaciones"
+        description="Configura advertencias no bloqueantes y reemplazos seguros etiquetando ejercicios sin datos anatómicos completos como cobertura desconocida."
+        actions={
+          <Link
+            href="/app/workout"
+            prefetch={false}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Dumbbell aria-hidden="true" className="h-4 w-4" />
+            Entrenar
+          </Link>
+        }
+      />
 
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <form
-          onSubmit={(e) => void handleSubmit(e)}
-          className="space-y-3"
-        >
+      <Card variant="default" padding="md">
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
           <h2 className="font-display text-base font-semibold text-foreground">
             Registrar nueva limitación
           </h2>
 
-          <label className="block">
-            <span className="text-xs font-medium text-foreground-secondary">
-              Descripción breve
-            </span>
-            <input
+          <FieldLabel label="Descripción breve">
+            <Input
               type="text"
               required
               data-testid="limitation-title-input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ej. Molestia en hombro anterior"
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted"
             />
-          </label>
+          </FieldLabel>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className="text-xs font-medium text-foreground-secondary">
-                Severidad
-              </span>
-              <select
+            <FieldLabel label="Severidad">
+              <Select
                 data-testid="limitation-severity-select"
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as LimitationSeverity)}
-                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground"
               >
                 <option value="avoid">Evitar (avoid)</option>
                 <option value="caution">Precaución (caution)</option>
-              </select>
-            </label>
+              </Select>
+            </FieldLabel>
 
-            <label className="block">
-              <span className="text-xs font-medium text-foreground-secondary">
-                Tipo de objetivo
-              </span>
-              <select
+            <FieldLabel label="Tipo de objetivo">
+              <Select
                 data-testid="limitation-target-type-select"
                 value={targetType}
                 onChange={(e) => {
@@ -179,63 +163,50 @@ export function LimitationsManager() {
                     setTargetValue("");
                   }
                 }}
-                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground"
               >
                 <option value="joint">Articulación</option>
                 <option value="movement_pattern">Patrón de movimiento</option>
                 <option value="muscle">Músculo</option>
                 <option value="exercise">Ejercicio</option>
-              </select>
-            </label>
+              </Select>
+            </FieldLabel>
 
             {targetType === "joint" ? (
-              <label className="block">
-                <span className="text-xs font-medium text-foreground-secondary">
-                  Articulación
-                </span>
-                <select
+              <FieldLabel label="Articulación">
+                <Select
                   data-testid="limitation-target-value-input"
                   value={targetValue}
                   onChange={(e) => setTargetValue(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground"
                 >
                   {JOINT_OPTIONS.map(([code, label]) => (
                     <option key={code} value={code}>
                       {label} ({code})
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </FieldLabel>
             ) : (
-              <label className="block">
-                <span className="text-xs font-medium text-foreground-secondary">
-                  Objetivo ({targetType})
-                </span>
-                <input
+              <FieldLabel label={`Objetivo (${targetType})`}>
+                <Input
                   type="text"
                   required
                   data-testid="limitation-target-value-input"
                   value={targetValue}
                   onChange={(e) => setTargetValue(e.target.value)}
                   placeholder="Ej. vertical_push, chest o barbell-squat"
-                  className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted"
                 />
-              </label>
+              </FieldLabel>
             )}
           </div>
 
-          <label className="block">
-            <span className="text-xs font-medium text-foreground-secondary">
-              Notas opcionales
-            </span>
-            <input
+          <FieldLabel label="Notas opcionales">
+            <Input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ej. Solo molesta en rango profundo"
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted"
             />
-          </label>
+          </FieldLabel>
 
           <Button
             type="submit"
@@ -246,48 +217,47 @@ export function LimitationsManager() {
             Guardar limitación
           </Button>
         </form>
-      </section>
+      </Card>
 
       {loading ? (
-        <div className="h-28 w-full rounded-2xl border border-border bg-surface" aria-busy="true" />
+        <div className="h-28 w-full rounded-2xl bg-subtle/60" aria-busy="true" />
       ) : (
         <>
           <section className="space-y-3">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-display text-base font-semibold text-foreground">
               Limitaciones activas ({activeItems.length})
             </h2>
             {activeItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-6 text-center text-sm text-foreground-secondary">
+              <Card variant="dashed" padding="md" className="text-center text-sm text-foreground-secondary">
                 No tienes limitaciones activas registradas.
-              </div>
+              </Card>
             ) : (
               <ul className="space-y-3">
                 {activeItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className="rounded-2xl border border-border bg-surface p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-base font-semibold text-foreground">
-                          {item.title}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-muted">
-                          {item.targetType} · {item.targetValue} · {STATUS_LABELS[item.status]}
-                        </p>
-                        {item.notes ? (
-                          <p className="mt-1 text-sm text-foreground-secondary">
-                            {item.notes}
+                  <li key={item.id}>
+                    <Card variant="default" padding="none" className="overflow-hidden">
+                      <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3.5 sm:px-5">
+                        <div>
+                          <h3 className="font-display text-base font-semibold text-foreground">
+                            {item.title}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {item.targetType} · {item.targetValue} ·{" "}
+                            {STATUS_LABELS[item.status]}
                           </p>
-                        ) : null}
+                          {item.notes ? (
+                            <p className="mt-1 text-sm text-foreground-secondary">
+                              {item.notes}
+                            </p>
+                          ) : null}
+                        </div>
+                        <StatusBadge
+                          tone={item.severity === "avoid" ? "danger" : "warning"}
+                          label={item.severity === "avoid" ? "Evitar" : "Precaución"}
+                        />
                       </div>
-                      <StatusBadge
-                        tone={item.severity === "avoid" ? "danger" : "warning"}
-                        label={item.severity === "avoid" ? "Evitar" : "Precaución"}
-                      />
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {item.status === "active" ? (
+                      <div className="flex flex-wrap gap-2 border-t border-border/75 bg-subtle/25 px-4 py-2.5 sm:px-5">
+                        {item.status === "active" ? (
                         <Button
                           variant="secondary"
                           onClick={() => void handleStatusChange(item.id, "recovering")}
@@ -301,15 +271,16 @@ export function LimitationsManager() {
                       >
                         Resolver
                       </Button>
-                      <Button
-                        variant="danger"
-                        size="icon"
-                        aria-label={`Eliminar limitación ${item.title}`}
-                        onClick={() => void handleDelete(item.id)}
-                      >
-                        <Trash2 aria-hidden="true" className="h-4 w-4" />
-                      </Button>
-                    </div>
+                        <Button
+                          variant="danger"
+                          size="icon"
+                          aria-label={`Eliminar limitación ${item.title}`}
+                          onClick={() => void handleDelete(item.id)}
+                        >
+                          <Trash2 aria-hidden="true" className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </Card>
                   </li>
                 ))}
               </ul>

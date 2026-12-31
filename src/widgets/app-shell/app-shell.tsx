@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   BookOpen,
+  Calculator,
   CheckCircle2,
   CloudOff,
   Dumbbell,
@@ -12,12 +13,14 @@ import {
   Layers,
   LayoutGrid,
   LineChart,
+  Menu,
   Moon,
   Scale,
   Settings,
   ShieldAlert,
   Sun,
   Users,
+  X,
 } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CloudSyncProvider } from "@/features/cloud-sync/cloud-sync-provider";
@@ -67,6 +70,51 @@ const MOBILE_NAV_ITEMS = [
   { href: "/app/history", label: "Historial", icon: History },
 ];
 
+const MOBILE_DRAWER_ITEMS = [
+  {
+    href: "/app/programs",
+    label: "Programas y plantillas",
+    description: "Mesociclos, semanas y días",
+    icon: Layers,
+  },
+  {
+    href: "/app/muscles",
+    label: "Mapa muscular 2D",
+    description: "Volumen efectivo frontal y posterior",
+    icon: Activity,
+  },
+  {
+    href: "/app/nutrition",
+    label: "Peso y Macros",
+    description: "Tendencia EMA y objetivos seguros",
+    icon: Scale,
+  },
+  {
+    href: "/app/limitations",
+    label: "Lesiones y reemplazos",
+    description: "Alertas articulares y Smart Swap",
+    icon: ShieldAlert,
+  },
+  {
+    href: "/app/coaching",
+    label: "Escritorio de coaching",
+    description: "Atletas, check-ins y clones",
+    icon: Users,
+  },
+  {
+    href: "/calculators",
+    label: "Calculadoras 1RM",
+    description: "e1RM, discos por lado y volumen",
+    icon: Calculator,
+  },
+  {
+    href: "/app/settings",
+    label: "Ajustes y respaldo",
+    description: "Unidades, CSV, JSON y nube",
+    icon: Settings,
+  },
+];
+
 const DESKTOP_NAV_GROUPS = [
   {
     title: "Entrenamiento",
@@ -90,7 +138,10 @@ const DESKTOP_NAV_GROUPS = [
   },
   {
     title: "Sistema",
-    items: [{ href: "/app/settings", label: "Ajustes", icon: Settings }],
+    items: [
+      { href: "/calculators", label: "Calculadoras 1RM", icon: Calculator },
+      { href: "/app/settings", label: "Ajustes", icon: Settings },
+    ],
   },
 ];
 
@@ -103,10 +154,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     getOnlineServerSnapshot,
   );
   const [outboxCount, setOutboxCount] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", prefs.theme !== "light");
   }, [prefs.theme]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const refreshOutbox = async () => {
@@ -143,19 +208,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     <CloudSyncProvider onOutboxChanged={notifyOutboxChanged}>
       <div className="safe-area-pad flex min-h-dvh bg-canvas text-foreground">
         {/* Rail lateral de escritorio */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
-          <div className="flex h-16 items-center border-b border-border/80 px-4">
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border lg:bg-surface">
+          <div className="flex h-16 items-center justify-between border-b border-border/80 px-4">
             <Link
               href="/"
               prefetch={isOnline ? undefined : false}
               className="inline-flex min-h-11 min-w-11 items-center gap-2.5 rounded-xl pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-fill font-mono text-xs font-bold text-on-accent">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-fill font-mono text-xs font-bold text-on-accent">
                 IL
               </span>
-              <span className="font-display text-base font-semibold tracking-tight text-foreground">
-                {APP_NAME}
-              </span>
+              <div className="min-w-0">
+                <span className="block font-display text-base font-semibold leading-tight tracking-tight text-foreground">
+                  {APP_NAME}
+                </span>
+                <span className="block text-[11px] text-muted">
+                  Libro de fuerza
+                </span>
+              </div>
             </Link>
           </div>
 
@@ -165,7 +235,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             {DESKTOP_NAV_GROUPS.map((group) => (
               <div key={group.title} className="space-y-1">
-                <p className="px-3 pb-1 text-[11px] font-semibold text-muted">
+                <p className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -180,8 +250,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                       className={cn(
                         "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         active
-                          ? "bg-subtle font-semibold text-foreground"
-                          : "text-foreground-secondary hover:bg-subtle/70 hover:text-foreground",
+                          ? "bg-accent-subtle font-semibold text-foreground"
+                          : "text-foreground-secondary hover:bg-surface-hover hover:text-foreground",
                       )}
                     >
                       <Icon
@@ -198,6 +268,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             ))}
           </nav>
+
+          <div className="border-t border-border/80 px-4 py-3 text-xs text-muted">
+            <p className="font-medium text-foreground-secondary">
+              Modo offline-first activo
+            </p>
+            <p className="mt-0.5 font-mono text-[11px] tabular-nums">
+              {isOnline ? "Conexión lista" : "Sin cobertura"} ·{" "}
+              {outboxCount === 0
+                ? "Todo guardado"
+                : `${outboxCount} pendientes`}
+            </p>
+          </div>
         </aside>
 
         {/* Columna de trabajo */}
@@ -209,7 +291,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 prefetch={isOnline ? undefined : false}
                 className="inline-flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-xl pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-fill font-mono text-xs font-bold text-on-accent">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-fill font-mono text-xs font-bold text-on-accent">
                   IL
                 </span>
                 <span className="hidden font-display text-sm font-semibold tracking-tight text-foreground sm:inline">
@@ -280,6 +362,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                   )}
                 </Button>
 
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Abrir menú de secciones"
+                  aria-expanded={mobileMenuOpen}
+                  data-testid="mobile-more-menu-btn"
+                  className="shrink-0 lg:hidden"
+                >
+                  <Menu aria-hidden="true" className="h-5 w-5" />
+                </Button>
+
                 <Link
                   href="/app/settings"
                   prefetch={isOnline ? undefined : false}
@@ -290,7 +384,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       variant: pathname.startsWith("/app/settings") ? "primary" : "ghost",
                       size: "icon",
                     }),
-                    "shrink-0 lg:hidden",
+                    "hidden shrink-0 sm:inline-flex lg:hidden",
                   )}
                 >
                   <Settings aria-hidden="true" className="h-5 w-5" />
@@ -303,6 +397,92 @@ export function AppShell({ children }: { children: ReactNode }) {
             {children}
           </main>
         </div>
+
+        {/* Panel móvil "Más secciones" */}
+        {mobileMenuOpen ? (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-sections-title"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-canvas/85 p-3 backdrop-blur-sm lg:hidden"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setMobileMenuOpen(false);
+              }
+            }}
+          >
+            <div className="il-enter flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-strong bg-elevated">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
+                <h2
+                  id="mobile-sections-title"
+                  className="font-display text-base font-semibold text-foreground"
+                >
+                  Todas las secciones
+                </h2>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Cerrar menú de secciones"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  <X aria-hidden="true" className="h-5 w-5" />
+                </Button>
+              </div>
+
+              <div className="flex-1 divide-y divide-border/75 overflow-y-auto px-2 py-2">
+                {MOBILE_DRAWER_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = isRouteActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      prefetch={isOnline ? undefined : false}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "flex min-h-14 items-center gap-3 rounded-xl px-3 py-2.5 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        active
+                          ? "bg-accent-subtle text-foreground"
+                          : "hover:bg-surface-hover",
+                      )}
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-accent">
+                        <Icon aria-hidden="true" className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {item.label}
+                        </p>
+                        <p className="truncate text-xs text-muted">
+                          {item.description}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border bg-surface px-4 py-3">
+                <span className="text-xs text-foreground-secondary">
+                  Apariencia del gimnasio
+                </span>
+                <Button variant="secondary" onClick={toggleTheme} className="text-xs">
+                  {prefs.theme === "light" ? (
+                    <>
+                      <Moon aria-hidden="true" className="h-4 w-4" />
+                      Modo oscuro
+                    </>
+                  ) : (
+                    <>
+                      <Sun aria-hidden="true" className="h-4 w-4" />
+                      Modo claro
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {/* Barra inferior móvil */}
         <nav

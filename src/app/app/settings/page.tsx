@@ -13,6 +13,8 @@ import {
   type LocalUserPreferences,
 } from "@/shared/lib/preferences";
 import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
+import { PageHeader } from "@/shared/ui/page-header";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
 const E1RM_FORMULAS: E1rmFormula[] = [
@@ -34,22 +36,17 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-5">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-            Ajustes de gimnasio
-          </h1>
-          <p className="mt-1.5 text-sm text-foreground-secondary">
-            Personaliza apariencia, unidades y descansos. Cambiar la unidad visual nunca
-            altera los pesos guardados en kg.
-          </p>
-        </div>
-        {savedNotice ? (
-          <StatusBadge tone="positive" symbol="✓" label="Guardado" />
-        ) : null}
-      </header>
+      <PageHeader
+        title="Ajustes de gimnasio"
+        description="Personaliza apariencia, unidades y descansos. Cambiar la unidad visual nunca altera los pesos guardados en kg."
+        actions={
+          savedNotice ? (
+            <StatusBadge tone="positive" symbol="✓" label="Guardado" />
+          ) : null
+        }
+      />
 
-      <section className="divide-y divide-border/80 rounded-2xl border border-border bg-surface px-5">
+      <Card variant="default" padding="none" className="divide-y divide-border/80 px-5">
         <div className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div>
             <h2 className="text-sm font-semibold text-foreground">Apariencia</h2>
@@ -239,7 +236,7 @@ export default function SettingsPage() {
             />
           </label>
         </div>
-      </section>
+      </Card>
 
       <CloudSyncCard />
 

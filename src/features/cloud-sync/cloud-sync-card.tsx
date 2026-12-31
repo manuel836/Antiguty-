@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { Cloud, ExternalLink, LogOut, RefreshCw } from "lucide-react";
 import { useCloudSync } from "@/features/cloud-sync/cloud-sync-provider";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
 function subscribeNoop(): () => void {
@@ -52,21 +53,25 @@ export function CloudSyncCard() {
   const showBrowserLink = isEmbedded || cloud.needsExternalBrowser;
 
   return (
-    <section
+    <Card
+      variant="default"
+      padding="none"
       aria-label="Respaldo y sincronización en la nube"
-      className="rounded-2xl border border-border bg-surface p-5"
+      className="overflow-hidden"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:flex-nowrap sm:px-5">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <Cloud aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-accent-subtle text-accent">
+            <Cloud aria-hidden="true" className="h-4 w-4" />
+          </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-display text-base font-semibold text-foreground">
               Cuenta y respaldo en la nube
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-foreground-secondary">
-              Puedes entrenar 100 % sin conexión y sin cuenta. Al iniciar sesión con
-              Google se respaldan tus sesiones, programas, medidas y notas de forma
-              privada entre dispositivos.
+              Entrena 100 % sin conexión y sin cuenta. Al iniciar sesión con
+              Google se respaldan tus sesiones, programas, medidas y notas de
+              forma privada entre dispositivos.
             </p>
           </div>
         </div>
@@ -90,74 +95,79 @@ export function CloudSyncCard() {
         </div>
       </div>
 
-      {cloud.user ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-subtle/70 p-3.5">
-          <div className="min-w-0 text-xs">
-            <p className="truncate font-semibold text-foreground">
-              {cloud.user.displayName || cloud.user.email || "Cuenta de Google"}
-            </p>
-            {cloud.user.email ? (
-              <p className="truncate text-muted">{cloud.user.email}</p>
-            ) : null}
-            {cloud.lastSyncedAt ? (
-              <p className="mt-0.5 text-muted">
-                Última sincronización:{" "}
-                {new Date(cloud.lastSyncedAt).toLocaleTimeString("es-MX", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/75 bg-subtle/35 px-4 py-3 sm:px-5">
+        {cloud.user ? (
+          <>
+            <div className="min-w-0 text-xs">
+              <p className="truncate font-semibold text-foreground">
+                {cloud.user.displayName || cloud.user.email || "Cuenta de Google"}
               </p>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap gap-2">
+              {cloud.user.email ? (
+                <p className="truncate text-muted">{cloud.user.email}</p>
+              ) : null}
+              {cloud.lastSyncedAt ? (
+                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">
+                  Última sincronización:{" "}
+                  {new Date(cloud.lastSyncedAt).toLocaleTimeString("es-MX", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                data-testid="cloud-sync-now-btn"
+                disabled={cloud.syncing}
+                onClick={() => void cloud.syncNow()}
+              >
+                <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                Sincronizar ahora
+              </Button>
+              <Button
+                variant="secondary"
+                data-testid="google-signout-btn"
+                onClick={() => void cloud.signOutAccount()}
+              >
+                <LogOut aria-hidden="true" className="h-4 w-4" />
+                Cerrar sesión
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="primary"
-              data-testid="cloud-sync-now-btn"
-              disabled={cloud.syncing}
-              onClick={() => void cloud.syncNow()}
+              data-testid="google-signin-sync-btn"
+              disabled={!cloud.authReady || cloud.syncing}
+              onClick={() => void cloud.signInAndSync()}
             >
-              <RefreshCw aria-hidden="true" className="h-4 w-4" />
-              Sincronizar ahora
+              Iniciar sesión con Google
             </Button>
-            <Button
-              variant="secondary"
-              data-testid="google-signout-btn"
-              onClick={() => void cloud.signOutAccount()}
-            >
-              <LogOut aria-hidden="true" className="h-4 w-4" />
-              Cerrar sesión
-            </Button>
+            {showBrowserLink ? (
+              <a
+                href={standaloneHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                <ExternalLink aria-hidden="true" className="h-4 w-4" />
+                Abrir en el navegador para iniciar sesión
+              </a>
+            ) : null}
           </div>
-        </div>
-      ) : (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            data-testid="google-signin-sync-btn"
-            disabled={!cloud.authReady || cloud.syncing}
-            onClick={() => void cloud.signInAndSync()}
-          >
-            Iniciar sesión con Google
-          </Button>
-          {showBrowserLink ? (
-            <a
-              href={standaloneHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "secondary" })}
-            >
-              <ExternalLink aria-hidden="true" className="h-4 w-4" />
-              Abrir en el navegador para iniciar sesión
-            </a>
-          ) : null}
-        </div>
-      )}
+        )}
+      </div>
 
       {cloud.syncError ? (
-        <p role="alert" className="mt-3 text-xs font-medium text-danger">
+        <p
+          role="alert"
+          className="border-t border-danger/30 bg-danger-subtle/50 px-4 py-2.5 text-xs font-medium text-danger sm:px-5"
+        >
           {cloud.syncError}
         </p>
       ) : null}
-    </section>
+    </Card>
   );
 }

@@ -24,6 +24,7 @@ import {
   REP_RANGE_BRACKETS,
 } from "@/entities/analytics/lib/personal-records";
 import { ensureCatalogSeeded } from "@/entities/exercise/lib/catalog-seed";
+import { ExerciseImage } from "@/features/exercise-catalog/exercise-image";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import {
   listCompletedSessionsOffline,
@@ -38,6 +39,7 @@ import {
 } from "@/shared/lib/preferences";
 import { formatWeightDisplay, kgToLb } from "@/shared/lib/units";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { AnalyticsSubnav } from "@/widgets/analytics-subnav/analytics-subnav";
 
@@ -302,15 +304,11 @@ export function ProgressionDashboard() {
       </header>
 
       {exerciseSessions.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-border-strong/70 bg-surface p-8 text-center">
-          <p className="font-display text-lg font-semibold text-foreground">
-            Sin series de trabajo registradas para este ejercicio
-          </p>
-          <p className="mt-1 text-sm text-foreground-secondary">
-            Completa al menos una sesión para visualizar progresión, récords y sugerencias
-            de carga.
-          </p>
-          <div className="mt-5">
+        <EmptyState
+          icon={<Dumbbell className="h-5 w-5" />}
+          title="Sin series de trabajo registradas para este ejercicio"
+          description="Completa al menos una sesión para visualizar progresión e1RM, récords por rango y sugerencias de doble progresión."
+          action={
             <Link
               href="/app/workout"
               className={buttonVariants({ variant: "primary" })}
@@ -318,18 +316,18 @@ export function ProgressionDashboard() {
               <Dumbbell aria-hidden="true" className="h-4 w-4" />
               Ir a entrenar
             </Link>
-          </div>
-        </section>
+          }
+        />
       ) : (
         <>
-          <section className="grid grid-cols-1 divide-y divide-border rounded-2xl border border-border bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <section className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <article className="p-4 sm:p-5">
-              <p className="text-xs text-muted">
+              <p className="text-xs font-medium text-muted">
                 Mejor e1RM ({E1RM_FORMULA_LABELS[prefs.e1rmFormula]})
               </p>
               <p
                 data-testid="analytics-peak-e1rm"
-                className="mt-1 font-mono text-2xl font-bold tabular-nums text-foreground"
+                className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-foreground"
               >
                 {formatWeightDisplay(
                   prReport.peakE1rm?.e1rmKg ?? null,
@@ -344,7 +342,7 @@ export function ProgressionDashboard() {
             </article>
 
             <article className="p-4 sm:p-5">
-              <p className="text-xs text-muted">Última Progresión Neta</p>
+              <p className="text-xs font-medium text-muted">Última Progresión Neta</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {latestNetProgression ? (
                   (() => {
@@ -387,13 +385,13 @@ export function ProgressionDashboard() {
             </article>
 
             <article className="p-4 sm:p-5">
-              <p className="flex items-center gap-1.5 text-xs text-muted">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
                 <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
                 Sugerencia Doble Progresión
               </p>
               {doubleProgression ? (
                 <>
-                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
+                  <p className="mt-1.5 font-mono text-lg font-bold tabular-nums text-foreground">
                     {formatWeightDisplay(
                       doubleProgression.suggestedWeightKg,
                       prefs.weightUnit,
@@ -405,25 +403,37 @@ export function ProgressionDashboard() {
                   </p>
                 </>
               ) : (
-                <p className="mt-1 text-xs text-foreground-secondary">—</p>
+                <p className="mt-1.5 text-xs text-foreground-secondary">—</p>
               )}
             </article>
           </section>
 
           <section
             data-testid="e1rm-progression-chart"
-            className="rounded-2xl border border-border bg-surface p-5"
+            className="overflow-hidden rounded-2xl border border-border bg-surface"
           >
-            <h2 className="font-display text-lg font-semibold text-foreground">
-              {hasE1rmPoints
-                ? `Evolución de e1RM (${prefs.weightUnit})`
-                : `Evolución de volumen de trabajo (${prefs.weightUnit})`}
-            </h2>
-            <p className="mt-1 text-xs text-muted">
-              Excluye calentamientos y series por encima de 12 repeticiones efectivas.
-            </p>
+            <div className="flex flex-wrap items-center gap-3 border-b border-border/75 px-5 py-4">
+              {selectedExercise?.imageStart ? (
+                <ExerciseImage
+                  src={selectedExercise.imageStart}
+                  alt={selectedExercise.name}
+                  size="sm"
+                />
+              ) : null}
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-semibold text-foreground">
+                  {hasE1rmPoints
+                    ? `Evolución de e1RM (${prefs.weightUnit})`
+                    : `Evolución de volumen de trabajo (${prefs.weightUnit})`}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted">
+                  {selectedExercise ? `${selectedExercise.name} · ` : ""}
+                  Excluye calentamientos y series por encima de 12 repeticiones efectivas.
+                </p>
+              </div>
+            </div>
 
-            <div className="mt-4 h-60 w-full min-w-0">
+            <div className="h-64 w-full min-w-0 p-4 sm:p-5">
               {mounted && chartData.length > 0 ? (
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart

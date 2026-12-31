@@ -214,16 +214,20 @@ export function MuscleAnalyticsView() {
       ) : null}
 
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr]">
-        <div className="flex flex-col items-center rounded-2xl border border-border bg-surface p-4">
-          <p className="mb-2 text-xs font-medium text-foreground-secondary">
-            {bodySide === "front" ? "Vista anterior (frontal)" : "Vista posterior (espalda)"}
-          </p>
+        <div className="flex flex-col items-center overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="w-full border-b border-border/75 px-4 py-3 text-center">
+            <p className="text-xs font-medium text-foreground-secondary">
+              {bodySide === "front"
+                ? "Vista anterior (frontal)"
+                : "Vista posterior (espalda)"}
+            </p>
+          </div>
 
           <div
             aria-hidden="true"
             data-testid="muscle-svg-container"
             data-side={bodySide}
-            className="flex min-h-80 w-full items-center justify-center overflow-hidden"
+            className="flex min-h-80 w-full items-center justify-center overflow-hidden p-4"
           >
             <Body
               data={highlighterData}
@@ -238,7 +242,7 @@ export function MuscleAnalyticsView() {
             />
           </div>
 
-          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+          <div className="flex w-full flex-wrap justify-center gap-1.5 border-t border-border/75 bg-subtle/25 px-3 py-3">
             <StatusBadge tone="neutral" label="0 series" />
             <StatusBadge tone="accent" label="0.5–3.5" />
             <StatusBadge tone="positive" label="4–9.5" />
@@ -249,9 +253,9 @@ export function MuscleAnalyticsView() {
         <div className="flex flex-col gap-4">
           <article
             data-testid="selected-muscle-detail"
-            className="rounded-2xl border border-border bg-surface p-5"
+            className="overflow-hidden rounded-2xl border border-border bg-surface"
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/75 px-5 py-4">
               <div>
                 <p className="text-xs text-muted">Grupo muscular seleccionado</p>
                 <h2 className="mt-0.5 font-display text-xl font-semibold text-foreground">
@@ -261,8 +265,8 @@ export function MuscleAnalyticsView() {
               <StatusBadge tone={selectedBadge.tone} label={selectedBadge.label} />
             </div>
 
-            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl bg-subtle/75 p-3">
+            <dl className="grid grid-cols-2 divide-y divide-border bg-subtle/20 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="px-4 py-3.5 sm:px-5">
                 <dt className="text-xs text-muted">Series efectivas</dt>
                 <dd
                   data-testid="selected-muscle-effective"
@@ -271,19 +275,19 @@ export function MuscleAnalyticsView() {
                   {selectedStat.effectiveSets.toFixed(1)}
                 </dd>
               </div>
-              <div className="rounded-xl bg-subtle/75 p-3">
+              <div className="border-l border-border px-4 py-3.5 sm:border-l-0 sm:px-5">
                 <dt className="text-xs text-muted">Primarias (×1.0)</dt>
                 <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground">
                   {selectedStat.primarySets}
                 </dd>
               </div>
-              <div className="rounded-xl bg-subtle/75 p-3">
+              <div className="px-4 py-3.5 sm:px-5">
                 <dt className="text-xs text-muted">Secundarias (×0.5)</dt>
                 <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground-secondary">
                   {selectedStat.secondarySets}
                 </dd>
               </div>
-              <div className="rounded-xl bg-subtle/75 p-3">
+              <div className="border-l border-border px-4 py-3.5 sm:border-l-0 sm:px-5">
                 <dt className="text-xs text-muted">Sesiones</dt>
                 <dd
                   data-testid="selected-muscle-sessions"
@@ -297,15 +301,17 @@ export function MuscleAnalyticsView() {
 
           <section
             aria-label="Selector accesible de grupos musculares"
-            className="rounded-2xl border border-border bg-surface p-5"
+            className="overflow-hidden rounded-2xl border border-border bg-surface"
           >
-            <h2 className="font-display text-base font-semibold text-foreground">
-              Desglose por grupo muscular
-            </h2>
-            <p className="mt-1 text-xs text-muted">
-              Usa Tab y Enter/Espacio para enfocar y girar el mapa automáticamente.
-            </p>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="border-b border-border/75 px-5 py-3.5">
+              <h2 className="font-display text-base font-semibold text-foreground">
+                Desglose por grupo muscular
+              </h2>
+              <p className="mt-0.5 text-xs text-muted">
+                Usa Tab y Enter/Espacio para enfocar y girar el mapa automáticamente.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2">
               {ALL_CANONICAL_MUSCLE_KEYS.map((key) => {
                 const stat = report.byMuscle[key];
                 const badge = getVolumeTierBadge(stat.intensityTier);
@@ -319,8 +325,8 @@ export function MuscleAnalyticsView() {
                     onClick={() => handleSelectMuscle(key)}
                     className={
                       isSelected
-                        ? "flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-accent/70 bg-subtle px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        : "flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-subtle/45 px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        ? "flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-accent/60 bg-accent-subtle px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        : "flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/70 bg-subtle/35 px-3.5 py-2.5 text-left transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     }
                   >
                     <div className="min-w-0">

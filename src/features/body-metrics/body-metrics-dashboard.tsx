@@ -44,12 +44,12 @@ import {
 import { saveLocalPreferences, useLocalPreferences } from "@/shared/lib/preferences";
 import { formatWeightDisplay, kgToLb } from "@/shared/lib/units";
 import { Button } from "@/shared/ui/button";
+import { FIELD_CONTROL_CLASS } from "@/shared/ui/form-controls";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { AnalyticsSubnav } from "@/widgets/analytics-subnav/analytics-subnav";
 import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
 
-const INPUT_CLASS =
-  "mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted";
+const INPUT_CLASS = `mt-1 ${FIELD_CONTROL_CLASS}`;
 const LABEL_CLASS = "text-xs font-medium text-foreground-secondary";
 
 function subscribeNoop(): () => void {

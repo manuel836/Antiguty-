@@ -15,6 +15,7 @@ import {
   type WeightUnit,
 } from "@/shared/lib/units";
 import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/form-controls";
 
 export interface LoggedSetRowProps {
   item: LocalWorkoutSetRecord;
@@ -94,7 +95,8 @@ export const LoggedSetRow = memo(function LoggedSetRow({
         weightKg: isBodyweight ? null : weightKg,
         addedBodyweightKg: isBodyweight ? weightKg : null,
         reps,
-        effortScale: effortValue !== null ? (item.effortScale ?? effortScale) : null,
+        effortScale:
+          effortValue !== null ? (item.effortScale ?? effortScale) : null,
         effortValue,
         isWarmup,
         reachedFailure,
@@ -107,40 +109,40 @@ export const LoggedSetRow = memo(function LoggedSetRow({
 
   if (editing) {
     return (
-      <li className="bg-surface/90 px-3 py-3">
+      <li className="bg-elevated px-4 py-3 sm:px-5">
         <form onSubmit={(e) => void handleSave(e)} className="space-y-2.5">
           <div className="grid grid-cols-3 gap-2">
-            <label className="block">
+            <label className="block space-y-1">
               <span className="text-[11px] font-medium text-muted">
                 {isBodyweight ? `Lastre (${weightUnit})` : `Peso (${weightUnit})`}
               </span>
-              <input
+              <Input
                 type="text"
                 inputMode="decimal"
                 data-testid={`edit-set-weight-${item.id}`}
                 value={weightInput}
                 onChange={(e) => setWeightInput(e.target.value)}
                 placeholder="0"
-                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-2.5 font-mono text-sm tabular-nums text-foreground"
+                className="px-2.5 font-mono tabular-nums"
               />
             </label>
-            <label className="block">
+            <label className="block space-y-1">
               <span className="text-[11px] font-medium text-muted">Reps</span>
-              <input
+              <Input
                 type="text"
                 inputMode="numeric"
                 data-testid={`edit-set-reps-${item.id}`}
                 value={repsInput}
                 onChange={(e) => setRepsInput(e.target.value)}
                 placeholder="0"
-                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-2.5 font-mono text-sm tabular-nums text-foreground"
+                className="px-2.5 font-mono tabular-nums"
               />
             </label>
-            <label className="block">
+            <label className="block space-y-1">
               <span className="text-[11px] font-medium text-muted">
                 {effortScale.toUpperCase()}
               </span>
-              <input
+              <Input
                 type="text"
                 inputMode="decimal"
                 data-testid={`edit-set-effort-${item.id}`}
@@ -148,7 +150,7 @@ export const LoggedSetRow = memo(function LoggedSetRow({
                 disabled={reachedFailure}
                 onChange={(e) => setEffortInput(e.target.value)}
                 placeholder="—"
-                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-2.5 font-mono text-sm tabular-nums text-foreground disabled:opacity-50"
+                className="px-2.5 font-mono tabular-nums"
               />
             </label>
           </div>
@@ -209,23 +211,23 @@ export const LoggedSetRow = memo(function LoggedSetRow({
   return (
     <li
       className={cn(
-        "flex items-center justify-between gap-2 px-3 py-2 text-sm",
-        item.isWarmup && "bg-warning-subtle/35",
+        "flex items-center justify-between gap-2 px-4 py-2 text-sm transition-colors hover:bg-surface-hover/60 sm:px-5",
+        item.isWarmup && "bg-warning-subtle/30",
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono tabular-nums">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5 font-mono tabular-nums">
         <span
           className={cn(
-            "inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 text-xs font-bold",
+            "inline-flex h-7 min-w-7 items-center justify-center rounded-lg border px-1.5 text-xs font-bold",
             item.isWarmup
-              ? "bg-warning-subtle text-warning"
-              : "bg-surface text-foreground",
+              ? "border-warning/35 bg-warning-subtle text-warning"
+              : "border-border bg-subtle text-foreground",
           )}
         >
           {item.isWarmup ? "C" : item.setNumber}
         </span>
         {item.limbSide !== "both" ? (
-          <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold uppercase text-accent">
+          <span className="rounded-md border border-accent/35 bg-accent-subtle px-1.5 py-0.5 text-xs font-semibold uppercase text-accent">
             {item.limbSide === "left" ? "L" : "R"}
           </span>
         ) : null}
@@ -238,7 +240,7 @@ export const LoggedSetRow = memo(function LoggedSetRow({
               : "Peso corp."
             : formatWeightDisplay(item.weightKg, weightUnit)}
         </span>
-        <span className="text-foreground-secondary">×</span>
+        <span className="text-muted">×</span>
         <span className="font-semibold text-foreground">
           {item.reps !== null ? `${item.reps}` : "—"}
         </span>
