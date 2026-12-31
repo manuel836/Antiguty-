@@ -100,7 +100,7 @@ export function DataPortabilityPanel() {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : "No se pudo guardar la importación en IndexedDB.",
+          : "No se pudo guardar la importación en el almacenamiento local.",
       );
     } finally {
       importingRef.current = false;
@@ -142,16 +142,16 @@ export function DataPortabilityPanel() {
   return (
     <section className="space-y-5 rounded-2xl border border-border bg-surface p-5">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">
-          Portabilidad de datos (Importar Strong / Hevy y Exportar)
+        <h2 className="font-display text-lg font-semibold text-foreground">
+          Portabilidad de datos
         </h2>
         <p className="mt-1 text-sm text-foreground-secondary">
           Tus datos te pertenecen. Importa CSV de Strong o Hevy normalizados a{" "}
-          <strong>kg</strong> (INV-04) o descarga un respaldo completo sin suscripción.
+          <strong>kg</strong> o descarga un respaldo completo sin suscripción.
         </p>
       </div>
 
-      <div className="space-y-4 rounded-xl border border-border bg-subtle p-4">
+      <div className="space-y-4 rounded-xl bg-subtle/75 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
@@ -244,25 +244,25 @@ export function DataPortabilityPanel() {
             </div>
 
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-lg border border-border bg-subtle p-2.5">
+              <div className="rounded-lg bg-subtle/75 p-2.5">
                 <dt className="text-[11px] text-muted">Series</dt>
                 <dd className="font-mono text-lg font-bold tabular-nums text-foreground">
                   {previewPlan.totalSetRows}
                 </dd>
               </div>
-              <div className="rounded-lg border border-border bg-subtle p-2.5">
+              <div className="rounded-lg bg-subtle/75 p-2.5">
                 <dt className="text-[11px] text-muted">Sesiones</dt>
                 <dd className="font-mono text-lg font-bold tabular-nums text-foreground">
                   {previewPlan.sessionCount}
                 </dd>
               </div>
-              <div className="rounded-lg border border-border bg-subtle p-2.5">
+              <div className="rounded-lg bg-subtle/75 p-2.5">
                 <dt className="text-[11px] text-muted">En catálogo</dt>
                 <dd className="font-mono text-lg font-bold tabular-nums text-positive">
                   {previewPlan.matchedExerciseCount}
                 </dd>
               </div>
-              <div className="rounded-lg border border-border bg-subtle p-2.5">
+              <div className="rounded-lg bg-subtle/75 p-2.5">
                 <dt className="text-[11px] text-muted">Nuevos (custom)</dt>
                 <dd className="font-mono text-lg font-bold tabular-nums text-warning">
                   {previewPlan.newCustomExercises.length}
@@ -321,7 +321,7 @@ export function DataPortabilityPanel() {
         ) : null}
       </div>
 
-      <div className="space-y-3 rounded-xl border border-border bg-subtle p-4">
+      <div className="space-y-3 rounded-xl bg-subtle/75 p-4">
         <div>
           <h3 className="text-sm font-semibold text-foreground">
             Exportación completa de datos

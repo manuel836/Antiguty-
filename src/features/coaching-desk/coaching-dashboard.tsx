@@ -213,7 +213,7 @@ export function CoachingDashboard() {
       if (result) {
         notifyOutboxChanged();
         setAssignStatus(
-          `Copia independiente creada: ${result.program.name} (INV-02).`,
+          `Copia independiente creada: ${result.program.name}.`,
         );
         await reload();
       }
@@ -297,24 +297,22 @@ export function CoachingDashboard() {
     : null;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <AnalyticsSubnav current="/app/coaching" />
 
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="flex items-start gap-3">
-          <Users aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-accent" />
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Escritorio de coaching local
-            </h1>
-            <p className="mt-1 text-sm text-foreground-secondary">
-              Gestiona atletas, check-ins y feedback 100 % offline en IndexedDB. Cada
-              programa asignado se clona de forma profunda e independiente (INV-02) para
-              que editar el maestro jamás altere la copia del atleta.
-            </p>
-          </div>
+      <header className="flex items-start gap-3 border-b border-border/80 pb-5">
+        <Users aria-hidden="true" className="mt-1.5 h-5 w-5 shrink-0 text-accent" />
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Escritorio de coaching
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            Gestiona atletas, check-ins y notas sin conexión. Cada programa asignado crea
+            una copia independiente para que editar el maestro nunca altere el plan del
+            atleta.
+          </p>
         </div>
-      </section>
+      </header>
 
       {loading ? (
         <div className="flex flex-col gap-5" aria-busy="true">
@@ -473,7 +471,7 @@ export function CoachingDashboard() {
 
               <div className="space-y-3 border-t border-border pt-4">
                 <h3 className="text-sm font-semibold text-foreground">
-                  Asignación de programa (copia independiente INV-02)
+                  Asignación de programa (copia independiente)
                 </h3>
                 {programs.length === 0 ? (
                   <div className="space-y-2">
@@ -675,7 +673,7 @@ export function CoachingDashboard() {
                       return (
                         <li
                           key={ci.id}
-                          className="rounded-xl border border-border bg-subtle p-3 text-xs"
+                          className="rounded-xl bg-subtle/75 p-3 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-medium text-foreground">
@@ -767,7 +765,7 @@ export function CoachingDashboard() {
                     selectedClient.feedbackNotes.map((note) => (
                       <li
                         key={note.id}
-                        className="rounded-xl border border-border bg-subtle p-3 text-xs"
+                        className="rounded-xl bg-subtle/75 p-3 text-xs"
                       >
                         <p className="text-muted">
                           {new Date(note.createdAt).toLocaleString("es-MX", {
@@ -788,7 +786,7 @@ export function CoachingDashboard() {
         </>
       )}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

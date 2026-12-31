@@ -6,53 +6,76 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 
 const TOKEN_SWATCHES = [
   { name: "canvas", className: "bg-canvas", role: "Fondo principal" },
-  { name: "surface", className: "bg-surface", role: "Tarjetas y paneles" },
-  { name: "subtle", className: "bg-subtle", role: "Inputs y superficies tenues" },
+  { name: "surface", className: "bg-surface", role: "Paneles y filas elevadas" },
+  { name: "subtle", className: "bg-subtle", role: "Bandas tonales e inputs" },
   { name: "accent-fill", className: "bg-accent-fill", role: "Acción primaria" },
   { name: "positive-subtle", className: "bg-positive-subtle", role: "Progresión positiva" },
-  { name: "warning-subtle", className: "bg-warning-subtle", role: "Precaución / cola offline" },
+  { name: "warning-subtle", className: "bg-warning-subtle", role: "Precaución / sin señal" },
   { name: "danger-subtle", className: "bg-danger-subtle", role: "Evitar / retroceso" },
 ];
 
 export default function DesignSystemPage() {
   return (
     <div className="safe-area-pad min-h-dvh bg-canvas">
-      <header className="border-b border-border bg-surface">
+      <header className="sticky top-0 z-20 border-b border-border/80 bg-canvas/90 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link href="/" className={buttonVariants({ variant: "ghost" })}>
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             <span>Inicio</span>
           </Link>
-          <p className="text-sm font-semibold text-foreground">
-            {APP_NAME} · /design
+          <p className="font-display text-sm font-semibold text-foreground">
+            {APP_NAME} · Sistema UI
           </p>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-        <section className="rounded-2xl border border-border bg-surface p-6">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Sistema de Diseño Semántico (OKLCH)
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+        <header className="border-b border-border/80 pb-6">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            Sistema visual semántico
           </h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-foreground-secondary">
-            Todos los controles y superficies consumen exclusivamente variables CSS de{" "}
-            <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-xs text-foreground">
-              DESIGN.md
-            </code>{" "}
-            auditadas contra WCAG 2.2 AA (49 pares, 0 fallos).
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-foreground-secondary sm:text-[15px]">
+            Tokens OKLCH con contraste verificado WCAG 2.2 AA (49 pares, 0 fallos),
+            tipografía propia y controles táctiles pensados para el gimnasio.
           </p>
+        </header>
+
+        <section className="rounded-2xl border border-border bg-surface p-6">
+          <h2 className="font-display text-lg font-semibold text-foreground">Tipografía</h2>
+          <div className="mt-4 divide-y divide-border/70">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-3">
+              <p className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                Space Grotesk
+              </p>
+              <span className="font-mono text-xs text-muted">Titulares y jerarquía</span>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-3">
+              <p className="font-sans text-lg font-medium text-foreground">
+                Plus Jakarta Sans
+              </p>
+              <span className="font-mono text-xs text-muted">Interfaz y lectura</span>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 py-3">
+              <p className="font-mono text-xl font-bold tabular-nums text-foreground">
+                102.5 kg × 6 @ 1 RIR
+              </p>
+              <span className="font-mono text-xs text-muted">JetBrains Mono · tabular</span>
+            </div>
+          </div>
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="text-base font-semibold text-foreground">Superficies y acentos</h2>
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Superficies y acentos
+          </h2>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {TOKEN_SWATCHES.map((swatch) => (
               <div
                 key={swatch.name}
-                className="flex items-center gap-3 rounded-xl border border-border p-3"
+                className="flex items-center gap-3 rounded-xl bg-subtle/60 p-3"
               >
                 <div
-                  className={`h-11 w-11 shrink-0 rounded-lg border border-border-strong ${swatch.className}`}
+                  className={`h-11 w-11 shrink-0 rounded-lg border border-border-strong/50 ${swatch.className}`}
                 />
                 <div className="min-w-0">
                   <p className="truncate font-mono text-xs font-semibold text-foreground">
@@ -66,12 +89,11 @@ export default function DesignSystemPage() {
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="text-base font-semibold text-foreground">
-            Indicadores multi-señal (WCAG 1.4.1)
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Indicadores multi-señal
           </h2>
           <p className="mt-1 text-sm text-foreground-secondary">
-            Ningún estado depende solo del color: combinan color semántico, icono Lucide y
-            etiqueta textual.
+            Cada estado combina color semántico, icono Lucide y etiqueta explícita.
           </p>
           <div className="mt-4 flex flex-wrap gap-2.5">
             <StatusBadge tone="positive" symbol="+2 ▲" label="Mejora" />
@@ -84,8 +106,8 @@ export default function DesignSystemPage() {
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="text-base font-semibold text-foreground">
-            Controles táctiles de gimnasio (mín. 44×44 px)
+          <h2 className="font-display text-lg font-semibold text-foreground">
+            Controles táctiles (mín. 44×44 px)
           </h2>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button variant="primary">
@@ -95,7 +117,7 @@ export default function DesignSystemPage() {
             <Button variant="secondary" aria-label="Restar 2.5 kilogramos" size="icon">
               <Minus aria-hidden="true" className="h-4 w-4" />
             </Button>
-            <div className="min-w-28 rounded-xl border border-border-strong bg-subtle px-4 py-2.5 text-center font-mono text-base font-semibold tabular-nums text-foreground">
+            <div className="min-w-28 rounded-xl bg-subtle px-4 py-2.5 text-center font-mono text-base font-semibold tabular-nums text-foreground">
               100.0 kg
             </div>
             <Button variant="secondary" aria-label="Sumar 2.5 kilogramos" size="icon">
@@ -106,23 +128,7 @@ export default function DesignSystemPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-surface p-6">
-          <h2 className="text-base font-semibold text-foreground">
-            Estados de carga y textos extensos (CLS ≤ 0.1)
-          </h2>
-          <div className="mt-4 space-y-3">
-            <div
-              aria-hidden="true"
-              className="h-12 w-full rounded-xl border border-border bg-subtle"
-            />
-            <p className="rounded-xl border border-border bg-subtle px-4 py-3 text-sm text-foreground-secondary">
-              Press inclinado con mancuernas en banco de treinta grados con pausa controlada
-              de dos segundos en posición inferior
-            </p>
-          </div>
-        </section>
-
-        <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+        <footer className="border-t border-border/80 pt-6 text-xs leading-relaxed text-foreground-secondary">
           {HEALTH_DISCLAIMER}
         </footer>
       </main>

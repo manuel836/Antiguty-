@@ -11,7 +11,7 @@ export const size = {
 export const contentType = "image/png";
 
 const FEATURE_PILLS = [
-  "100% Offline IndexedDB",
+  "100% Offline-First",
   "e1RM + Net Progression",
   "Mapa Muscular 2D + Smart Swap",
 ];

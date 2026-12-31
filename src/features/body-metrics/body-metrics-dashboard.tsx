@@ -349,23 +349,21 @@ export function BodyMetricsDashboard() {
     !profile || (profile.mode !== "blocked_no_logging" && profile.mode !== "portions_only");
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <AnalyticsSubnav current="/app/nutrition" />
 
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="flex items-start gap-3">
-          <Scale aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-accent" />
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Peso corporal y macros
-            </h1>
-            <p className="mt-1 text-sm text-foreground-secondary">
-              La línea de tendencia (media móvil exponencial) suaviza las fluctuaciones diarias de
-              agua y glucógeno. Todo se guarda primero en este dispositivo.
-            </p>
-          </div>
+      <header className="flex items-start gap-3 border-b border-border/80 pb-5">
+        <Scale aria-hidden="true" className="mt-1.5 h-5 w-5 shrink-0 text-accent" />
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Peso corporal y macros
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            La línea de tendencia (media móvil exponencial) suaviza las fluctuaciones
+            diarias de agua y glucógeno. Todo se guarda primero en este dispositivo.
+          </p>
         </div>
-      </section>
+      </header>
 
       {assessmentOpen ? (
         <NutritionAssessmentWizard
@@ -838,7 +836,7 @@ export function BodyMetricsDashboard() {
 
             <form
               onSubmit={handleSaveTargets}
-              className="mt-4 space-y-3 rounded-xl border border-border-strong/60 bg-subtle p-4"
+              className="mt-4 space-y-3 rounded-xl bg-subtle/75 p-4"
             >
               <h3 className="text-sm font-semibold text-foreground">Objetivos diarios</h3>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -949,7 +947,7 @@ export function BodyMetricsDashboard() {
 
             <div
               data-testid="macro-summary-card"
-              className="mt-4 rounded-xl border border-border-strong/60 bg-subtle p-4"
+              className="mt-4 rounded-xl bg-subtle/75 p-4"
             >
               <h3 className="text-sm font-semibold text-foreground">Resumen del {macroDate}</h3>
               {macroSummary && macroLog ? (
@@ -1013,7 +1011,7 @@ export function BodyMetricsDashboard() {
         </>
       )}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

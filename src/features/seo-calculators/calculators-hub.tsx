@@ -143,17 +143,18 @@ export function CalculatorsHub() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-subtle/80 px-4 py-3">
         <div className="flex items-center gap-2 text-sm text-foreground-secondary">
           <Calculator aria-hidden="true" className="h-4 w-4 text-accent" />
-          <span>Unidades globales de las calculadoras (sin registro)</span>
+          <span>Unidades de cálculo</span>
         </div>
-        <div className="flex gap-2" role="group" aria-label="Unidad de peso">
+        <div className="flex gap-1.5" role="group" aria-label="Unidad de peso">
           <Button
             variant={unit === "kg" ? "primary" : "secondary"}
             aria-pressed={unit === "kg"}
             onClick={() => handleToggleUnit("kg")}
+            className="px-4 font-mono text-xs uppercase"
           >
             kg
           </Button>
@@ -161,28 +162,33 @@ export function CalculatorsHub() {
             variant={unit === "lb" ? "primary" : "secondary"}
             aria-pressed={unit === "lb"}
             onClick={() => handleToggleUnit("lb")}
+            className="px-4 font-mono text-xs uppercase"
           >
             lb
           </Button>
         </div>
       </div>
 
-      {/* Calculadora 1: e1RM */}
+      {/* Estimador de 1RM */}
       <section
         aria-labelledby="calc-1rm-heading"
-        className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+        className="space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
       >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 id="calc-1rm-heading" className="text-xl font-semibold text-foreground">
-              1. Estimador de 1RM y tabla de porcentajes
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2
+              id="calc-1rm-heading"
+              className="font-display text-xl font-semibold tracking-tight text-foreground"
+            >
+              Estimador de 1RM y porcentajes
             </h2>
             <p className="mt-1 text-sm text-foreground-secondary">
-              Ajustado por RIR con tope matemático estricto de 12 repeticiones efectivas (INV-05).
+              Ajustado por RIR con límite estricto de 12 repeticiones efectivas.
             </p>
           </div>
           <Button
             variant="ghost"
+            className="shrink-0"
             onClick={() => {
               setWeightInput("");
               setRepsInput("");
@@ -204,7 +210,7 @@ export function CalculatorsHub() {
               data-testid="calc-1rm-weight"
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
             />
           </label>
           <label className="block">
@@ -217,7 +223,7 @@ export function CalculatorsHub() {
               data-testid="calc-1rm-reps"
               value={repsInput}
               onChange={(e) => setRepsInput(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
             />
           </label>
           <label className="block">
@@ -232,12 +238,16 @@ export function CalculatorsHub() {
               data-testid="calc-1rm-rir"
               value={rirInput}
               onChange={(e) => setRirInput(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
             />
           </label>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Fórmula de 1RM">
+        <div
+          className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+          role="group"
+          aria-label="Fórmula de 1RM"
+        >
           {FORMULAS.map((f) => (
             <Button
               key={f}
@@ -252,27 +262,27 @@ export function CalculatorsHub() {
         </div>
 
         {oneRmResult.state === "empty" ? (
-          <p className="rounded-xl border border-dashed border-border-strong bg-subtle p-4 text-sm text-foreground-secondary">
+          <p className="rounded-xl bg-subtle/70 p-4 text-sm text-foreground-secondary">
             Introduce peso y repeticiones para calcular tu 1RM estimado.
           </p>
         ) : oneRmResult.state === "error" ? (
           <div
             role="alert"
             data-testid="calc-1rm-error"
-            className="rounded-xl border border-danger/40 bg-danger-subtle p-4 text-sm text-danger"
+            className="rounded-xl bg-danger-subtle p-4 text-sm font-medium text-danger"
           >
             {oneRmResult.message}
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-xl border border-accent/30 bg-subtle p-4">
-              <p className="text-xs text-muted">
-                1RM estimado ({E1RM_FORMULA_LABELS[oneRmResult.formula]} ·{" "}
-                {oneRmResult.effectiveReps} reps efectivas)
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-subtle/80 px-4 py-4">
+              <p className="text-xs text-foreground-secondary">
+                {E1RM_FORMULA_LABELS[oneRmResult.formula]} · {oneRmResult.effectiveReps}{" "}
+                reps efectivas
               </p>
               <p
                 data-testid="calc-1rm-result"
-                className="mt-1 font-mono text-3xl font-bold tabular-nums text-foreground"
+                className="font-mono text-3xl font-bold tabular-nums text-foreground"
               >
                 {oneRmResult.estimated1RmDisplay.toFixed(1)} {oneRmResult.unit}
               </p>
@@ -287,26 +297,26 @@ export function CalculatorsHub() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted">
-                    <th className="py-2 pr-3 font-medium">% 1RM</th>
-                    <th className="py-2 pr-3 font-medium">Carga sugerida</th>
-                    <th className="py-2 pr-3 font-medium">Exacta</th>
-                    <th className="py-2 font-medium">Reps aprox.</th>
+                    <th className="py-2.5 pr-3 font-medium">% 1RM</th>
+                    <th className="py-2.5 pr-3 font-medium">Carga sugerida</th>
+                    <th className="py-2.5 pr-3 font-medium">Exacta</th>
+                    <th className="py-2.5 font-medium">Reps aprox.</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border/60">
                   {oneRmResult.percentages.map((row) => (
                     <tr
                       key={row.percent}
-                      className="border-b border-border/60 font-mono tabular-nums text-foreground"
+                      className="font-mono tabular-nums text-foreground"
                     >
-                      <td className="py-2 pr-3">{row.percent}%</td>
-                      <td className="py-2 pr-3 font-semibold">
+                      <td className="py-2.5 pr-3">{row.percent}%</td>
+                      <td className="py-2.5 pr-3 font-semibold">
                         {row.roundedLoad} {oneRmResult.unit}
                       </td>
-                      <td className="py-2 pr-3 text-foreground-secondary">
+                      <td className="py-2.5 pr-3 text-foreground-secondary">
                         {row.exactLoad.toFixed(1)} {oneRmResult.unit}
                       </td>
-                      <td className="py-2">{row.estimatedReps}</td>
+                      <td className="py-2.5">{row.estimatedReps}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -316,14 +326,17 @@ export function CalculatorsHub() {
         )}
       </section>
 
-      {/* Calculadora 2: Discos en barra */}
+      {/* Discos en barra */}
       <section
         aria-labelledby="calc-plates-heading"
-        className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+        className="space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
       >
         <div>
-          <h2 id="calc-plates-heading" className="text-xl font-semibold text-foreground">
-            2. Calculadora de discos en barra
+          <h2
+            id="calc-plates-heading"
+            className="font-display text-xl font-semibold tracking-tight text-foreground"
+          >
+            Calculadora de discos en barra
           </h2>
           <p className="mt-1 text-sm text-foreground-secondary">
             Desglose exacto por lado usando discos estándar olímpicos ({unit}).
@@ -341,7 +354,7 @@ export function CalculatorsHub() {
               data-testid="calc-plates-target"
               value={targetPlateInput}
               onChange={(e) => setTargetPlateInput(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
             />
           </label>
           <label className="block">
@@ -354,34 +367,36 @@ export function CalculatorsHub() {
               data-testid="calc-plates-bar"
               value={barWeightInput}
               onChange={(e) => setBarWeightInput(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 font-mono text-base tabular-nums text-foreground"
             />
           </label>
         </div>
 
         {plateResult.state === "empty" ? (
-          <p className="rounded-xl border border-dashed border-border-strong bg-subtle p-4 text-sm text-foreground-secondary">
+          <p className="rounded-xl bg-subtle/70 p-4 text-sm text-foreground-secondary">
             Escribe el peso total objetivo para ver los discos por lado.
           </p>
         ) : plateResult.state === "error" ? (
           <div
             role="alert"
             data-testid="calc-plates-error"
-            className="rounded-xl border border-danger/40 bg-danger-subtle p-4 text-sm text-danger"
+            className="rounded-xl bg-danger-subtle p-4 text-sm font-medium text-danger"
           >
             {plateResult.message}
           </div>
         ) : (
           <div
             data-testid="calc-plates-result"
-            className="space-y-3 rounded-xl border border-border bg-subtle p-4"
+            className="space-y-3 rounded-xl bg-subtle/75 p-4"
           >
             <p className="text-sm text-foreground">
               Por lado:{" "}
               <strong className="font-mono tabular-nums">
                 {plateResult.perSideWeight} {plateResult.unit}
               </strong>{" "}
-              (total cargado: {plateResult.achievedWeight} {plateResult.unit})
+              <span className="text-foreground-secondary">
+                (total cargado: {plateResult.achievedWeight} {plateResult.unit})
+              </span>
             </p>
             {plateResult.perSidePlates.length === 0 ? (
               <p className="text-xs text-foreground-secondary">
@@ -391,20 +406,20 @@ export function CalculatorsHub() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted">
-                    <th className="py-1.5 pr-3 font-medium">Disco</th>
-                    <th className="py-1.5 font-medium">Cantidad por lado</th>
+                    <th className="py-2 pr-3 font-medium">Disco</th>
+                    <th className="py-2 font-medium">Cantidad por lado</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border/60">
                   {plateResult.perSidePlates.map((item) => (
                     <tr
                       key={item.plateWeight}
-                      className="border-b border-border/60 font-mono tabular-nums text-foreground"
+                      className="font-mono tabular-nums text-foreground"
                     >
-                      <td className="py-1.5 pr-3">
+                      <td className="py-2 pr-3">
                         {item.plateWeight} {plateResult.unit}
                       </td>
-                      <td className="py-1.5">
+                      <td className="py-2">
                         {item.count} × {item.plateWeight} {plateResult.unit}
                       </td>
                     </tr>
@@ -422,23 +437,26 @@ export function CalculatorsHub() {
         )}
       </section>
 
-      {/* Calculadora 3: Volumen semanal efectivo */}
+      {/* Volumen semanal efectivo */}
       <section
         aria-labelledby="calc-volume-heading"
-        className="space-y-4 rounded-2xl border border-border bg-surface p-5"
+        className="space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6"
       >
         <div>
-          <h2 id="calc-volume-heading" className="text-xl font-semibold text-foreground">
-            3. Auditoría de volumen semanal efectivo (1.0 / 0.5)
+          <h2
+            id="calc-volume-heading"
+            className="font-display text-xl font-semibold tracking-tight text-foreground"
+          >
+            Auditoría de volumen semanal
           </h2>
           <p className="mt-1 text-sm text-foreground-secondary">
-            Suma series primarias (×1.0) y secundarias (×0.5) para detectar exceso o déficit semanal.
+            Suma series primarias (×1.0) y secundarias (×0.5) para equilibrar tu semana.
           </p>
         </div>
 
         <form
           onSubmit={(e) => void handleAddVolumeEntry(e)}
-          className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-subtle p-3 sm:grid-cols-5"
+          className="grid grid-cols-1 gap-2.5 rounded-xl bg-subtle/75 p-3.5 sm:grid-cols-5"
         >
           <input
             type="text"
@@ -446,13 +464,13 @@ export function CalculatorsHub() {
             aria-label="Nombre del ejercicio"
             value={entryLabel}
             onChange={(e) => setEntryLabel(e.target.value)}
-            className="min-h-11 rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted sm:col-span-2"
+            className="min-h-11 rounded-xl border border-border-strong/75 bg-surface px-3 text-sm text-foreground placeholder:text-muted sm:col-span-2"
           />
           <select
             aria-label="Músculo primario"
             value={entryPrimary}
             onChange={(e) => setEntryPrimary(e.target.value as CanonicalMuscleKey)}
-            className="min-h-11 rounded-xl border border-border-strong bg-surface px-2 text-xs text-foreground"
+            className="min-h-11 rounded-xl border border-border-strong/75 bg-surface px-2.5 text-xs text-foreground"
           >
             {ALL_CANONICAL_MUSCLE_KEYS.map((key) => (
               <option key={key} value={key}>
@@ -466,7 +484,7 @@ export function CalculatorsHub() {
             onChange={(e) =>
               setEntrySecondary(e.target.value as CanonicalMuscleKey | "")
             }
-            className="min-h-11 rounded-xl border border-border-strong bg-surface px-2 text-xs text-foreground"
+            className="min-h-11 rounded-xl border border-border-strong/75 bg-surface px-2.5 text-xs text-foreground"
           >
             <option value="">Sin secundario</option>
             {ALL_CANONICAL_MUSCLE_KEYS.map((key) => (
@@ -482,7 +500,7 @@ export function CalculatorsHub() {
               aria-label="Series semanales"
               value={entrySets}
               onChange={(e) => setEntrySets(e.target.value)}
-              className="min-h-11 w-16 rounded-xl border border-border-strong bg-surface px-2 font-mono text-sm tabular-nums text-foreground"
+              className="min-h-11 w-16 flex-1 rounded-xl border border-border-strong/75 bg-surface px-2.5 font-mono text-sm tabular-nums text-foreground sm:flex-none"
             />
             <Button type="submit" variant="primary" size="icon" aria-label="Añadir ejercicio">
               <Plus aria-hidden="true" className="h-4 w-4" />
@@ -490,21 +508,24 @@ export function CalculatorsHub() {
           </div>
         </form>
 
-        <ul className="space-y-1.5">
+        <ul className="divide-y divide-border/70">
           {volumeEntries.map((entry) => (
             <li
               key={entry.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-3 py-2.5 text-xs"
             >
-              <span className="font-medium text-foreground">
-                {entry.label} ·{" "}
-                <span className="font-mono tabular-nums">{entry.weeklySets} series</span>{" "}
-                ({MUSCLE_CATALOG_METADATA[entry.primaryMuscle].label}
-                {entry.secondaryMuscles.length > 0
-                  ? ` + ${entry.secondaryMuscles.map((m) => MUSCLE_CATALOG_METADATA[m].label).join(", ")}`
-                  : ""}
-                )
-              </span>
+              <div className="min-w-0">
+                <p className="truncate font-medium text-foreground">
+                  {entry.label} ·{" "}
+                  <span className="font-mono tabular-nums">{entry.weeklySets} series</span>
+                </p>
+                <p className="truncate text-muted">
+                  {MUSCLE_CATALOG_METADATA[entry.primaryMuscle].label}
+                  {entry.secondaryMuscles.length > 0
+                    ? ` + ${entry.secondaryMuscles.map((m) => MUSCLE_CATALOG_METADATA[m].label).join(", ")}`
+                    : ""}
+                </p>
+              </div>
               <Button
                 variant="ghost"
                 size="icon"
@@ -525,17 +546,29 @@ export function CalculatorsHub() {
           aria-label="Tabla de volumen semanal efectivo"
           className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <table data-testid="calc-volume-table" className="w-full text-left text-sm">
+          <table data-testid="calc-volume-table" className="w-full text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-border text-xs text-muted">
-                <th className="py-2 pr-3 font-medium">Grupo muscular</th>
-                <th className="py-2 pr-3 font-medium">Primarias</th>
-                <th className="py-2 pr-3 font-medium">Secundarias</th>
-                <th className="py-2 pr-3 font-medium">Efectivas</th>
-                <th className="py-2 font-medium">Estado</th>
+                <th className="py-2.5 pr-2 font-medium sm:pr-3">
+                  <span className="sm:hidden">Grupo</span>
+                  <span className="hidden sm:inline">Grupo muscular</span>
+                </th>
+                <th className="py-2.5 pr-2 text-right font-medium sm:pr-3">
+                  <span className="sm:hidden">1°</span>
+                  <span className="hidden sm:inline">Primarias</span>
+                </th>
+                <th className="py-2.5 pr-2 text-right font-medium sm:pr-3">
+                  <span className="sm:hidden">2°</span>
+                  <span className="hidden sm:inline">Secundarias</span>
+                </th>
+                <th className="py-2.5 pr-2 text-right font-medium sm:pr-3">
+                  <span className="sm:hidden">Eff.</span>
+                  <span className="hidden sm:inline">Efectivas</span>
+                </th>
+                <th className="py-2.5 text-right font-medium">Estado</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border/60">
               {volumeRows
                 .filter((row) => row.effectiveSets > 0)
                 .map((row) => {
@@ -543,17 +576,19 @@ export function CalculatorsHub() {
                   return (
                     <tr
                       key={row.muscleKey}
-                      className="border-b border-border/60 font-mono tabular-nums text-foreground"
+                      className="font-mono tabular-nums text-foreground"
                     >
-                      <td className="py-2 pr-3 font-sans font-medium">{row.label}</td>
-                      <td className="py-2 pr-3">{row.primarySets}</td>
-                      <td className="py-2 pr-3 text-foreground-secondary">
+                      <td className="py-2.5 pr-2 font-sans font-medium sm:pr-3">
+                        {row.label}
+                      </td>
+                      <td className="py-2.5 pr-2 text-right sm:pr-3">{row.primarySets}</td>
+                      <td className="py-2.5 pr-2 text-right text-foreground-secondary sm:pr-3">
                         {row.secondarySets}
                       </td>
-                      <td className="py-2 pr-3 font-bold">
+                      <td className="py-2.5 pr-2 text-right font-bold sm:pr-3">
                         {row.effectiveSets.toFixed(1)}
                       </td>
-                      <td className="py-2 font-sans">
+                      <td className="py-2.5 text-right font-sans">
                         <StatusBadge tone={badge.tone} label={badge.label} />
                       </td>
                     </tr>

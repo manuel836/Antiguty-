@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonVariants } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/cn";
 
 const ANALYTICS_LINKS = [
   { href: "/app/analytics", label: "Progresión e1RM" },
@@ -10,12 +10,19 @@ const ANALYTICS_LINKS = [
 ] as const;
 
 /**
- * Sub-navegación entre pantallas de analítica. Sin prefetch para que las visitas
- * offline nunca disparen peticiones RSC.
+ * Control segmentado horizontal entre vistas de analítica.
+ * Sin prefetch para que las visitas offline nunca disparen peticiones RSC.
  */
-export function AnalyticsSubnav({ current }: { current: (typeof ANALYTICS_LINKS)[number]["href"] }) {
+export function AnalyticsSubnav({
+  current,
+}: {
+  current: (typeof ANALYTICS_LINKS)[number]["href"];
+}) {
   return (
-    <nav aria-label="Secciones de analítica" className="mb-4 flex flex-wrap gap-2">
+    <nav
+      aria-label="Secciones de analítica"
+      className="flex gap-1 overflow-x-auto rounded-2xl bg-subtle p-1"
+    >
       {ANALYTICS_LINKS.map((item) => {
         const active = item.href === current;
         return (
@@ -24,7 +31,12 @@ export function AnalyticsSubnav({ current }: { current: (typeof ANALYTICS_LINKS)
             href={item.href}
             prefetch={false}
             aria-current={active ? "page" : undefined}
-            className={buttonVariants({ variant: active ? "primary" : "secondary" })}
+            className={cn(
+              "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl px-3.5 text-xs whitespace-nowrap transition-[background-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm",
+              active
+                ? "bg-surface font-semibold text-foreground"
+                : "font-medium text-foreground-secondary hover:text-foreground",
+            )}
           >
             {item.label}
           </Link>

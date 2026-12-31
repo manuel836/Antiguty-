@@ -290,7 +290,7 @@ export function WorkoutLogger() {
           setErrorMessage(
             err instanceof Error
               ? err.message
-              : "No se pudo inicializar la base local IndexedDB.",
+              : "No se pudo inicializar el almacenamiento local.",
           );
         }
       } finally {
@@ -770,11 +770,11 @@ export function WorkoutLogger() {
       {summaryResult ? (
         <section
           data-testid="session-summary-card"
-          className="rounded-2xl border border-positive/40 bg-surface p-5"
+          className="il-enter rounded-2xl border border-positive/40 bg-surface p-5"
         >
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <StatusBadge tone="positive" symbol="✓" label="Sesión finalizada" />
-            <StatusBadge tone="neutral" label="Guardada en IndexedDB" />
+            <StatusBadge tone="neutral" label="Guardada localmente" />
             {summaryResult.netProgression ? (
               (() => {
                 const meta = getNetProgressionBadgeMeta(
@@ -791,11 +791,11 @@ export function WorkoutLogger() {
               })()
             ) : null}
           </div>
-          <h1 className="text-xl font-semibold text-foreground">
+          <h1 className="font-display text-xl font-semibold text-foreground">
             Resumen: {summaryResult.sessionName}
           </h1>
           <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-border bg-subtle p-3">
+            <div className="rounded-xl bg-subtle/75 p-3">
               <dt className="text-xs text-muted">Series de trabajo</dt>
               <dd
                 data-testid="summary-working-sets"
@@ -804,7 +804,7 @@ export function WorkoutLogger() {
                 {summaryResult.summary.workingSetCount}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-subtle p-3">
+            <div className="rounded-xl bg-subtle/75 p-3">
               <dt className="text-xs text-muted">Calentamientos excluidos</dt>
               <dd
                 data-testid="summary-warmup-sets"
@@ -813,7 +813,7 @@ export function WorkoutLogger() {
                 {summaryResult.summary.warmupSetCount}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-subtle p-3">
+            <div className="rounded-xl bg-subtle/75 p-3">
               <dt className="text-xs text-muted">Volumen de trabajo</dt>
               <dd
                 data-testid="summary-working-volume"
@@ -825,7 +825,7 @@ export function WorkoutLogger() {
                 )}
               </dd>
             </div>
-            <div className="rounded-xl border border-border bg-subtle p-3">
+            <div className="rounded-xl bg-subtle/75 p-3">
               <dt className="text-xs text-muted">Pico e1RM sesión</dt>
               <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground">
                 {formatWeightDisplay(summaryResult.peakE1rmKg, prefs.weightUnit)}
@@ -833,8 +833,8 @@ export function WorkoutLogger() {
             </div>
           </dl>
           <p className="mt-3 text-xs leading-relaxed text-foreground-secondary">
-            Las series de calentamiento se muestran en el historial pero se excluyen
-            estrictamente de volumen, PRs y analítica (INV-03).
+            Las series de calentamiento permanecen visibles en el historial y se excluyen
+            del volumen, los récords y la analítica.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button variant="primary" onClick={() => setSummaryResult(null)}>
@@ -861,17 +861,14 @@ export function WorkoutLogger() {
       ) : null}
 
       {!session ? (
-        <section className="flex flex-col gap-5">
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+        <section className="flex flex-col gap-6">
+          <header className="border-b border-border/80 pb-6">
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
               Entrenar sin conexión
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
-              Toda serie se escribe primero en IndexedDB y se encola con UUID v4 en{" "}
-              <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-foreground">
-                syncOutbox
-              </code>
-              .
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-foreground-secondary">
+              Cada serie se guarda al instante en tu dispositivo para que no pierdas el
+              ritmo aunque oscile la señal.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Button
@@ -888,16 +885,19 @@ export function WorkoutLogger() {
                 href="/app/programs"
                 prefetch={false}
                 data-testid="go-to-programs-link"
-                className={buttonVariants({ variant: "secondary", size: "lg" })}
+                className={cn(
+                  buttonVariants({ variant: "secondary", size: "lg" }),
+                  "w-full sm:w-auto",
+                )}
               >
                 Gestionar programas
               </Link>
             </div>
-          </div>
+          </header>
 
           {savedTemplates.length > 0 ? (
             <div>
-              <h2 className="mb-3 text-base font-semibold text-foreground">
+              <h2 className="mb-3 font-display text-base font-semibold text-foreground">
                 Tus programas y plantillas ({savedTemplates.length})
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -930,8 +930,8 @@ export function WorkoutLogger() {
           ) : null}
 
           <div>
-            <h2 className="mb-3 text-base font-semibold text-foreground">
-              Plantillas base (copia independiente, INV-02)
+            <h2 className="mb-3 font-display text-base font-semibold text-foreground">
+              Plantillas base
             </h2>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {STARTER_WORKOUT_TEMPLATES.map((template) => (
@@ -967,12 +967,12 @@ export function WorkoutLogger() {
       ) : (
         <section className="flex flex-col gap-4">
           <header className="rounded-2xl border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
+                <h1 className="truncate font-display text-xl font-semibold tracking-tight text-foreground">
                   {session.templateSnapshotName}
                 </h1>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground-secondary">
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-foreground-secondary">
                   <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                     <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                     {formatElapsed(session.startedAt, nowMs)}
@@ -983,19 +983,20 @@ export function WorkoutLogger() {
                     label="Trabajo"
                   />
                   {wakeLock.isSupported && prefs.keepScreenAwake ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-subtle px-2 py-0.5 text-xs text-foreground-secondary">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-xs text-foreground-secondary">
                       <Smartphone aria-hidden="true" className="h-3 w-3" />
-                      {wakeLock.isActive ? "Pantalla activa" : "Wake Lock listo"}
+                      {wakeLock.isActive ? "Pantalla activa" : "Pantalla lista"}
                     </span>
                   ) : null}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <Button
                   variant="secondary"
                   onClick={() => setPickerOpen(true)}
                   data-testid="open-exercise-picker-btn"
+                  className="px-3 text-sm"
                 >
                   <Plus aria-hidden="true" className="h-4 w-4" />
                   Añadir ejercicio
@@ -1004,6 +1005,7 @@ export function WorkoutLogger() {
                   variant="primary"
                   onClick={() => void handleFinishSession()}
                   data-testid="finish-session-btn"
+                  className="px-3 text-sm"
                 >
                   <Check aria-hidden="true" className="h-4 w-4" />
                   Finalizar sesión
@@ -1248,12 +1250,12 @@ export function WorkoutLogger() {
                       <div
                         data-testid={`limitation-warning-${exercise.slug}`}
                         className={cn(
-                          "mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs",
+                          "mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs",
                           limitationEval.status === "avoid"
-                            ? "border-danger/40 bg-danger-subtle text-danger"
+                            ? "bg-danger-subtle text-danger"
                             : limitationEval.status === "caution"
-                              ? "border-warning/40 bg-warning-subtle text-warning"
-                              : "border-border-strong bg-subtle text-foreground-secondary",
+                              ? "bg-warning-subtle text-warning"
+                              : "bg-subtle/80 text-foreground-secondary",
                         )}
                       >
                         <div className="flex min-w-0 flex-col gap-1">
@@ -1330,7 +1332,7 @@ export function WorkoutLogger() {
                     {doubleProgression ? (
                       <div
                         data-testid={`double-progression-banner-${exercise.slug}`}
-                        className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/30 bg-subtle px-3 py-2.5 text-xs"
+                        className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle/80 px-3 py-2.5 text-xs"
                       >
                         <div className="flex min-w-0 items-start gap-2">
                           <Sparkles
@@ -1372,15 +1374,16 @@ export function WorkoutLogger() {
                     ) : null}
 
                     {logged.length > 0 ? (
-                      <ul className="mt-3 space-y-2" aria-label={`Series registradas de ${exercise.exerciseName}`}>
+                      <ul
+                        className="mt-3 divide-y divide-border/70 overflow-hidden rounded-xl bg-subtle/45"
+                        aria-label={`Series registradas de ${exercise.exerciseName}`}
+                      >
                         {logged.map((item) => (
                           <li
                             key={item.id}
                             className={cn(
-                              "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm",
-                              item.isWarmup
-                                ? "border-warning/30 bg-warning-subtle/40"
-                                : "border-border bg-subtle",
+                              "flex items-center justify-between gap-2 px-3 py-2 text-sm",
+                              item.isWarmup && "bg-warning-subtle/35",
                             )}
                           >
                             <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono tabular-nums">
@@ -1434,7 +1437,7 @@ export function WorkoutLogger() {
                       </ul>
                     ) : null}
 
-                    <div className="mt-4 rounded-xl border border-border-strong/60 bg-subtle p-3">
+                    <div className="mt-4 rounded-xl bg-subtle/75 p-3">
                       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
@@ -1529,7 +1532,7 @@ export function WorkoutLogger() {
                             onChange={(e) =>
                               updateDraft(exercise, { weightInput: e.target.value })
                             }
-                            className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
                           />
                         </label>
 
@@ -1552,7 +1555,7 @@ export function WorkoutLogger() {
                             onChange={(e) =>
                               updateDraft(exercise, { repsInput: e.target.value })
                             }
-                            className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
                           />
                         </label>
 
@@ -1572,7 +1575,7 @@ export function WorkoutLogger() {
                             onChange={(e) =>
                               updateDraft(exercise, { effortInput: e.target.value })
                             }
-                            className="min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
+                            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 font-mono text-base tabular-nums text-foreground placeholder:text-muted"
                           />
                         </label>
 
@@ -1603,12 +1606,12 @@ export function WorkoutLogger() {
           role="dialog"
           aria-modal="true"
           aria-label="Añadir ejercicio del catálogo offline"
-          className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/85 p-3 sm:items-center"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/80 p-3 backdrop-blur-xs sm:items-center"
         >
-          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong bg-surface p-4 shadow-xl">
+          <div className="il-enter flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong/70 bg-surface p-4 shadow-xl sm:p-5">
             <div className="flex items-center justify-between gap-2 pb-3">
-              <h2 className="text-base font-semibold text-foreground">
-                Catálogo offline ({catalogResults.length})
+              <h2 className="font-display text-lg font-semibold text-foreground">
+                Catálogo de ejercicios ({catalogResults.length})
               </h2>
               <Button
                 variant="ghost"
@@ -1631,11 +1634,11 @@ export function WorkoutLogger() {
                 value={pickerQuery}
                 onChange={(e) => setPickerQuery(e.target.value)}
                 placeholder="Buscar por nombre, músculo o equipo..."
-                className="min-h-11 w-full rounded-xl border border-border-strong bg-subtle pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
+                className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
               />
             </label>
 
-            <ul className="flex-1 space-y-2 overflow-y-auto pr-1">
+            <ul className="flex-1 divide-y divide-border/70 overflow-y-auto rounded-xl bg-subtle/40 pr-1">
               {catalogResults.map((ex) => {
                 const coverage = getAnatomicalCoverage(ex);
                 return (
@@ -1643,7 +1646,7 @@ export function WorkoutLogger() {
                     <button
                       type="button"
                       onClick={() => void handleAddExercise(ex)}
-                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-subtle px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+                      className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">
@@ -1666,7 +1669,7 @@ export function WorkoutLogger() {
 
             <div className="mt-3 border-t border-border pt-3">
               <p className="mb-2 text-xs font-medium text-foreground-secondary">
-                Crear ejercicio personalizado offline
+                Crear ejercicio personalizado
               </p>
               <div className="flex gap-2">
                 <input
@@ -1674,7 +1677,7 @@ export function WorkoutLogger() {
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
                   placeholder="Ej. Sentadilla Zercher"
-                  className="min-h-11 flex-1 rounded-xl border border-border-strong bg-subtle px-3 text-sm text-foreground placeholder:text-muted"
+                  className="min-h-11 flex-1 rounded-xl border border-border-strong/75 bg-subtle px-3 text-sm text-foreground placeholder:text-muted"
                 />
                 <Button variant="secondary" onClick={() => void handleQuickCreateCustom()}>
                   Crear
@@ -1697,7 +1700,7 @@ export function WorkoutLogger() {
         />
       ) : null}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
 

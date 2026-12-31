@@ -106,28 +106,25 @@ export default function HistoryPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Historial inmutable
-            </h1>
-            <p className="mt-1 text-sm text-foreground-secondary">
-              Cada sesión conserva su instantánea en kg (INV-02, INV-04). El volumen,
-              los PRs y el e1RM ({E1RM_FORMULA_LABELS[prefs.e1rmFormula]}) excluyen
-              calentamientos (INV-03).
-            </p>
-          </div>
-          <Link
-            href="/app/analytics"
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            <LineChart aria-hidden="true" className="h-4 w-4" />
-            Progresión
-          </Link>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-5">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Historial de sesiones
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            Cada sesión conserva su registro original en kg. El volumen, los récords y el
+            e1RM ({E1RM_FORMULA_LABELS[prefs.e1rmFormula]}) excluyen calentamientos.
+          </p>
         </div>
-      </section>
+        <Link
+          href="/app/analytics"
+          className={buttonVariants({ variant: "secondary" })}
+        >
+          <LineChart aria-hidden="true" className="h-4 w-4" />
+          Progresión
+        </Link>
+      </header>
 
       {loading ? (
         <div className="space-y-3" aria-busy="true">
@@ -198,7 +195,7 @@ export default function HistoryPage() {
                       />
                     ) : null}
                     <StatusBadge
-                      tone="warning"
+                      tone={session.syncStatus === "pending" ? "warning" : "positive"}
                       label={
                         session.syncStatus === "pending"
                           ? "Pendiente sync"
@@ -291,7 +288,7 @@ export default function HistoryPage() {
                             )}
                           </div>
 
-                          <ul className="space-y-1.5">
+                          <ul className="divide-y divide-border/70 overflow-hidden rounded-xl bg-subtle/45">
                             {exSets.map((s) => {
                               const e1rm = calculateSetE1rm(s, {
                                 formula: prefs.e1rmFormula,
@@ -311,7 +308,7 @@ export default function HistoryPage() {
                               return (
                                 <li
                                   key={s.id}
-                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2 text-xs"
+                                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
                                 >
                                   <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
                                     <span className="font-bold text-foreground">
@@ -335,7 +332,7 @@ export default function HistoryPage() {
                                   </div>
 
                                   {s.isWarmup ? (
-                                    <span className="text-muted">Excluida (INV-03)</span>
+                                    <span className="text-muted">Calentamiento excluido</span>
                                   ) : e1rm.outOfPrecisionRange ? (
                                     <span className="text-warning">
                                       Fuera de rango &gt;12 reps
@@ -362,7 +359,7 @@ export default function HistoryPage() {
         </ul>
       )}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

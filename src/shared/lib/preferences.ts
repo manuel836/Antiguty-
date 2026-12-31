@@ -18,6 +18,7 @@ export interface LocalUserPreferences {
   targetProteinG: number | null;
   targetCarbsG: number | null;
   targetFatG: number | null;
+  theme: "dark" | "light";
 }
 
 export const DEFAULT_LOCAL_PREFERENCES: LocalUserPreferences = {
@@ -34,6 +35,7 @@ export const DEFAULT_LOCAL_PREFERENCES: LocalUserPreferences = {
   targetProteinG: null,
   targetCarbsG: null,
   targetFatG: null,
+  theme: "dark",
 };
 
 function parseOptionalTarget(value: unknown, max: number): number | null {
@@ -108,6 +110,7 @@ export function loadLocalPreferences(): LocalUserPreferences {
       targetProteinG: parseOptionalTarget(parsed.targetProteinG, 2_000),
       targetCarbsG: parseOptionalTarget(parsed.targetCarbsG, 2_000),
       targetFatG: parseOptionalTarget(parsed.targetFatG, 2_000),
+      theme: parsed.theme === "light" ? "light" : "dark",
     };
     return cachedSnapshot;
   } catch {

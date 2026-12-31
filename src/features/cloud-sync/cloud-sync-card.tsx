@@ -56,10 +56,10 @@ export function CloudSyncCard() {
       aria-label="Respaldo y sincronización en la nube"
       className="rounded-2xl border border-border bg-surface p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <Cloud aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-foreground">
               Cuenta y respaldo en la nube
             </h2>
@@ -70,26 +70,28 @@ export function CloudSyncCard() {
             </p>
           </div>
         </div>
-        <StatusBadge
-          tone={
-            cloud.syncing
-              ? "warning"
-              : cloud.user
-                ? "positive"
-                : "neutral"
-          }
-          label={
-            cloud.syncing
-              ? "Sincronizando"
-              : cloud.user
-                ? "Conectada"
-                : "Solo local"
-          }
-        />
+        <div className="shrink-0">
+          <StatusBadge
+            tone={
+              cloud.syncing
+                ? "warning"
+                : cloud.user
+                  ? "positive"
+                  : "neutral"
+            }
+            label={
+              cloud.syncing
+                ? "Sincronizando"
+                : cloud.user
+                  ? "Conectada"
+                  : "Solo local"
+            }
+          />
+        </div>
       </div>
 
       {cloud.user ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-subtle p-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-subtle/70 p-3.5">
           <div className="min-w-0 text-xs">
             <p className="truncate font-semibold text-foreground">
               {cloud.user.displayName || cloud.user.email || "Cuenta de Google"}

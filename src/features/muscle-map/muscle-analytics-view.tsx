@@ -138,20 +138,22 @@ export function MuscleAnalyticsView() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <AnalyticsSubnav current="/app/muscles" />
+    <div className="flex flex-col gap-6">
+      <AnalyticsSubnav current="/app/muscles" />
 
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Analítica muscular 2D ponderada
-        </h1>
-        <p className="mt-1 text-sm text-foreground-secondary">
-          Cada serie de trabajo otorga <strong>1.0</strong> crédito al músculo primario y{" "}
-          <strong>0.5</strong> a los secundarios, deduplicando sesiones semanales
-          (AC-03.1) y excluyendo calentamientos (INV-03).
-        </p>
+      <header className="space-y-4 border-b border-border/80 pb-5">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Analítica muscular 2D
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            Cada serie de trabajo otorga <strong>1.0</strong> crédito al músculo primario y{" "}
+            <strong>0.5</strong> a los secundarios, deduplicando sesiones semanales y
+            excluyendo calentamientos.
+          </p>
+        </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-2" role="group" aria-label="Periodo de análisis">
             <Button
               variant={windowMode === "7d" ? "primary" : "secondary"}
@@ -188,15 +190,15 @@ export function MuscleAnalyticsView() {
             </Button>
           </div>
         </div>
-      </section>
+      </header>
 
       {report.totalWorkingSets === 0 ? (
-        <section className="rounded-2xl border border-dashed border-border-strong bg-surface p-6 text-center">
-          <p className="text-base font-semibold text-foreground">
+        <section className="rounded-2xl border border-dashed border-border-strong/70 bg-surface p-6 text-center">
+          <p className="font-display text-lg font-semibold text-foreground">
             Sin series de trabajo en este periodo
           </p>
           <p className="mt-1 text-sm text-foreground-secondary">
-            Completa una sesión offline en /app/workout para iluminar el mapa anatómico.
+            Completa una sesión para iluminar el mapa anatómico.
           </p>
           <div className="mt-4">
             <Link
@@ -211,7 +213,7 @@ export function MuscleAnalyticsView() {
         </section>
       ) : null}
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_1fr]">
         <div className="flex flex-col items-center rounded-2xl border border-border bg-surface p-4">
           <p className="mb-2 text-xs font-medium text-foreground-secondary">
             {bodySide === "front" ? "Vista anterior (frontal)" : "Vista posterior (espalda)"}
@@ -252,7 +254,7 @@ export function MuscleAnalyticsView() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="text-xs text-muted">Grupo muscular seleccionado</p>
-                <h2 className="mt-0.5 text-xl font-semibold text-foreground">
+                <h2 className="mt-0.5 font-display text-xl font-semibold text-foreground">
                   {selectedStat.label}
                 </h2>
               </div>
@@ -260,7 +262,7 @@ export function MuscleAnalyticsView() {
             </div>
 
             <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-border bg-subtle p-3">
+              <div className="rounded-xl bg-subtle/75 p-3">
                 <dt className="text-xs text-muted">Series efectivas</dt>
                 <dd
                   data-testid="selected-muscle-effective"
@@ -269,19 +271,19 @@ export function MuscleAnalyticsView() {
                   {selectedStat.effectiveSets.toFixed(1)}
                 </dd>
               </div>
-              <div className="rounded-xl border border-border bg-subtle p-3">
+              <div className="rounded-xl bg-subtle/75 p-3">
                 <dt className="text-xs text-muted">Primarias (×1.0)</dt>
                 <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground">
                   {selectedStat.primarySets}
                 </dd>
               </div>
-              <div className="rounded-xl border border-border bg-subtle p-3">
+              <div className="rounded-xl bg-subtle/75 p-3">
                 <dt className="text-xs text-muted">Secundarias (×0.5)</dt>
                 <dd className="mt-1 font-mono text-xl font-bold tabular-nums text-foreground-secondary">
                   {selectedStat.secondarySets}
                 </dd>
               </div>
-              <div className="rounded-xl border border-border bg-subtle p-3">
+              <div className="rounded-xl bg-subtle/75 p-3">
                 <dt className="text-xs text-muted">Sesiones</dt>
                 <dd
                   data-testid="selected-muscle-sessions"
@@ -297,7 +299,7 @@ export function MuscleAnalyticsView() {
             aria-label="Selector accesible de grupos musculares"
             className="rounded-2xl border border-border bg-surface p-5"
           >
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-display text-base font-semibold text-foreground">
               Desglose por grupo muscular
             </h2>
             <p className="mt-1 text-xs text-muted">
@@ -317,8 +319,8 @@ export function MuscleAnalyticsView() {
                     onClick={() => handleSelectMuscle(key)}
                     className={
                       isSelected
-                        ? "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-accent bg-subtle px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        : "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-left hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        ? "flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-accent/70 bg-subtle px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        : "flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-subtle/45 px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     }
                   >
                     <div className="min-w-0">
@@ -339,7 +341,7 @@ export function MuscleAnalyticsView() {
         </div>
       </section>
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

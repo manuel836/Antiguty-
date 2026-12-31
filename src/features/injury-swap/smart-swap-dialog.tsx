@@ -86,13 +86,13 @@ export function SmartSwapDialog({
       aria-modal="true"
       data-testid="smart-swap-dialog"
       aria-label={`Cambiar ejercicio: ${sourceExercise.name}`}
-      className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/85 p-3 sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/80 p-3 backdrop-blur-xs sm:items-center"
     >
-      <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong bg-surface p-4 shadow-xl">
+      <div className="il-enter flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong/70 bg-surface p-4 shadow-xl sm:p-5">
         <div className="flex items-start justify-between gap-2 pb-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-foreground">
-              Cambiar ejercicio (Smart Swap)
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              Cambiar ejercicio
             </h2>
             <p className="mt-0.5 truncate text-xs text-muted">
               Sustituyendo: {sourceExercise.name}
@@ -108,9 +108,9 @@ export function SmartSwapDialog({
           </Button>
         </div>
 
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2 text-xs text-foreground-secondary">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle/75 px-3 py-2 text-xs text-foreground-secondary">
           <span>
-            Ordenado: Seguro → Precaución → Cobertura desconocida (INV-06).
+            Prioridad: Seguro → Precaución → Cobertura desconocida.
           </span>
           {ranked.hiddenAvoidCount > 0 ? (
             <Button
@@ -133,9 +133,9 @@ export function SmartSwapDialog({
           ) : null}
         </div>
 
-        <ul className="flex-1 space-y-2 overflow-y-auto pr-1">
+        <ul className="flex-1 divide-y divide-border/70 overflow-y-auto rounded-xl bg-subtle/40 pr-1">
           {ranked.visibleCandidates.length === 0 ? (
-            <li className="rounded-xl border border-dashed border-border-strong p-6 text-center text-sm text-foreground-secondary">
+            <li className="p-6 text-center text-sm text-foreground-secondary">
               No hay sustitutos sin conflicto visibles. Puedes mostrar las opciones a
               evitar o crear un ejercicio personalizado.
             </li>
@@ -148,7 +148,7 @@ export function SmartSwapDialog({
                     type="button"
                     data-testid={`swap-candidate-${exercise.slug}`}
                     onClick={() => onSelectReplacement(exercise._raw)}
-                    className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-subtle px-3 py-2.5 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">

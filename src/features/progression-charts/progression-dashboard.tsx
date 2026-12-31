@@ -241,19 +241,21 @@ export function ProgressionDashboard() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <AnalyticsSubnav current="/app/analytics" />
+    <div className="flex flex-col gap-6">
+      <AnalyticsSubnav current="/app/analytics" />
 
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Progresión y e1RM
-        </h1>
-        <p className="mt-1 text-sm text-foreground-secondary">
-          Estimación de 1RM submáximo con tope en 12 reps efectivas (INV-05),{" "}
-          <em>Net Progression</em> secuencial (INV-07) y Doble Progresión 100% offline.
-        </p>
+      <header className="space-y-4 border-b border-border/80 pb-5">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Progresión y e1RM
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            Estimación de 1RM conservadora hasta 12 repeticiones efectivas, comparación
+            secuencial y sugerencias de doble progresión en tu dispositivo.
+          </p>
+        </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="text-xs font-medium text-foreground-secondary">
               Ejercicio
@@ -262,7 +264,7 @@ export function ProgressionDashboard() {
               value={selectedExerciseId}
               onChange={(e) => setSelectedExerciseId(e.target.value)}
               data-testid="analytics-exercise-select"
-              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-subtle px-3 text-sm text-foreground"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 text-sm text-foreground"
             >
               {sortedOptions.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -297,19 +299,18 @@ export function ProgressionDashboard() {
             </div>
           </div>
         </div>
-      </section>
+      </header>
 
       {exerciseSessions.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-border-strong bg-surface p-8 text-center">
-          <p className="text-base font-semibold text-foreground">
+        <section className="rounded-2xl border border-dashed border-border-strong/70 bg-surface p-8 text-center">
+          <p className="font-display text-lg font-semibold text-foreground">
             Sin series de trabajo registradas para este ejercicio
           </p>
           <p className="mt-1 text-sm text-foreground-secondary">
-            Completa al menos una sesión offline en{" "}
-            <strong className="text-foreground">/app/workout</strong> para visualizar
-            progresión, PRs y sugerencia de Doble Progresión.
+            Completa al menos una sesión para visualizar progresión, récords y sugerencias
+            de carga.
           </p>
-          <div className="mt-4">
+          <div className="mt-5">
             <Link
               href="/app/workout"
               className={buttonVariants({ variant: "primary" })}
@@ -321,8 +322,8 @@ export function ProgressionDashboard() {
         </section>
       ) : (
         <>
-          <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <article className="rounded-2xl border border-border bg-surface p-4">
+          <section className="grid grid-cols-1 divide-y divide-border rounded-2xl border border-border bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <article className="p-4 sm:p-5">
               <p className="text-xs text-muted">
                 Mejor e1RM ({E1RM_FORMULA_LABELS[prefs.e1rmFormula]})
               </p>
@@ -342,7 +343,7 @@ export function ProgressionDashboard() {
               </p>
             </article>
 
-            <article className="rounded-2xl border border-border bg-surface p-4">
+            <article className="p-4 sm:p-5">
               <p className="text-xs text-muted">Última Progresión Neta</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {latestNetProgression ? (
@@ -385,7 +386,7 @@ export function ProgressionDashboard() {
               ) : null}
             </article>
 
-            <article className="rounded-2xl border border-border bg-surface p-4">
+            <article className="p-4 sm:p-5">
               <p className="flex items-center gap-1.5 text-xs text-muted">
                 <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
                 Sugerencia Doble Progresión
@@ -413,14 +414,13 @@ export function ProgressionDashboard() {
             data-testid="e1rm-progression-chart"
             className="rounded-2xl border border-border bg-surface p-5"
           >
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="font-display text-lg font-semibold text-foreground">
               {hasE1rmPoints
                 ? `Evolución de e1RM (${prefs.weightUnit})`
                 : `Evolución de volumen de trabajo (${prefs.weightUnit})`}
             </h2>
             <p className="mt-1 text-xs text-muted">
-              Excluye calentamientos (INV-03) y series sobre 12 reps efectivas en e1RM
-              (INV-05).
+              Excluye calentamientos y series por encima de 12 repeticiones efectivas.
             </p>
 
             <div className="mt-4 h-60 w-full min-w-0">
@@ -430,14 +430,22 @@ export function ProgressionDashboard() {
                     data={chartData}
                     margin={{ top: 10, right: 16, left: 0, bottom: 4 }}
                   >
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+                    <CartesianGrid
+                      stroke="var(--border)"
+                      strokeDasharray="3 3"
+                      vertical={false}
+                    />
                     <XAxis
                       dataKey="label"
                       stroke="var(--muted)"
+                      tickLine={false}
+                      axisLine={false}
                       tick={{ fill: "var(--muted)", fontSize: 12 }}
                     />
                     <YAxis
                       stroke="var(--muted)"
+                      tickLine={false}
+                      axisLine={false}
                       tick={{ fill: "var(--muted)", fontSize: 12 }}
                       width={48}
                     />
@@ -464,7 +472,7 @@ export function ProgressionDashboard() {
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="h-60 w-full rounded-xl bg-subtle" />
+                <div className="h-60 w-full rounded-xl bg-subtle/60" />
               )}
             </div>
 
@@ -490,16 +498,16 @@ export function ProgressionDashboard() {
           </section>
 
           <section className="rounded-2xl border border-border bg-surface p-5">
-            <h2 className="text-base font-semibold text-foreground">
-              PRs por rango de repeticiones
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              Récords por rango de repeticiones
             </h2>
-            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
               {REP_RANGE_BRACKETS.map((bracket) => {
                 const record = prReport.byBracket[bracket];
                 return (
                   <div
                     key={bracket}
-                    className="rounded-xl border border-border bg-subtle p-3"
+                    className="rounded-xl bg-subtle/75 p-3"
                   >
                     <dt className="text-xs text-muted">{bracket} rep{bracket === "1" ? "" : "s"}</dt>
                     <dd className="mt-1 flex flex-col gap-0.5">
@@ -522,7 +530,7 @@ export function ProgressionDashboard() {
         </>
       )}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

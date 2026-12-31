@@ -101,36 +101,34 @@ export function LimitationsManager() {
   const resolvedItems = items.filter((item) => item.status === "resolved");
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <AnalyticsSubnav current="/app/limitations" />
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Lesiones y limitaciones
-            </h1>
-            <p className="mt-1 text-sm text-foreground-secondary">
-              Configura advertencias no bloqueantes (<strong>avoid</strong> /{" "}
-              <strong>caution</strong>) y reemplazos seguros con <em>Smart Swap</em>{" "}
-              etiquetando ejercicios sin datos completos como cobertura desconocida
-              (INV-06).
-            </p>
-          </div>
-          <Link
-            href="/app/workout"
-            prefetch={false}
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            <Dumbbell aria-hidden="true" className="h-4 w-4" />
-            Entrenar
-          </Link>
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border/80 pb-5">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Lesiones y limitaciones
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            Configura advertencias no bloqueantes y reemplazos seguros etiquetando
+            ejercicios sin datos anatómicos completos como cobertura desconocida.
+          </p>
         </div>
+        <Link
+          href="/app/workout"
+          prefetch={false}
+          className={buttonVariants({ variant: "secondary" })}
+        >
+          <Dumbbell aria-hidden="true" className="h-4 w-4" />
+          Entrenar
+        </Link>
+      </header>
 
+      <section className="rounded-2xl border border-border bg-surface p-5">
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="mt-4 space-y-3 rounded-xl border border-border-strong/60 bg-subtle p-4"
+          className="space-y-3"
         >
-          <h2 className="text-sm font-semibold text-foreground">
+          <h2 className="font-display text-base font-semibold text-foreground">
             Registrar nueva limitación
           </h2>
 
@@ -359,7 +357,7 @@ export function LimitationsManager() {
         </>
       )}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

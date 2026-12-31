@@ -22,7 +22,7 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   positive: "border-positive/30 bg-positive-subtle text-positive",
   warning: "border-warning/30 bg-warning-subtle text-warning",
   danger: "border-danger/30 bg-danger-subtle text-danger",
-  neutral: "border-border-strong/50 bg-subtle text-foreground-secondary",
+  neutral: "border-border-strong/40 bg-subtle text-foreground-secondary",
   accent: "border-accent/30 bg-subtle text-accent",
   offline: "border-warning/30 bg-warning-subtle text-warning",
 };
@@ -65,13 +65,17 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium leading-none whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium leading-none tracking-[0.005em] whitespace-nowrap",
         TONE_CLASSES[tone],
         className,
       )}
     >
       {renderedIcon}
-      {symbol ? <span className="tabular-nums font-semibold">{symbol}</span> : null}
+      {symbol ? (
+        <span className="font-mono text-[11px] font-semibold tabular-nums">
+          {symbol}
+        </span>
+      ) : null}
       <span>{label}</span>
     </span>
   );

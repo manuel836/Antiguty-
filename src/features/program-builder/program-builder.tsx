@@ -217,7 +217,7 @@ export function ProgramBuilder() {
       await cloneProgramOffline(localDb, programId);
       await reloadAll();
       notifyOutboxChanged();
-      showNotice("Programa clonado con UUIDs independientes (INV-02).");
+      showNotice("Programa clonado con identificadores independientes.");
     } finally {
       busyActionRef.current = false;
     }
@@ -272,7 +272,7 @@ export function ProgramBuilder() {
     setEditingTemplateName("");
     await reloadAll();
     notifyOutboxChanged();
-    showNotice("Plantilla actualizada sin afectar sesiones pasadas (INV-02).");
+    showNotice("Plantilla actualizada sin afectar sesiones pasadas.");
   };
 
   const handleAddExerciseToTemplate = async (exercise: LocalExerciseRecord) => {
@@ -337,7 +337,7 @@ export function ProgramBuilder() {
       <article
         key={tpl.id}
         data-testid={`template-card-${tpl.id}`}
-        className="rounded-xl border border-border bg-subtle p-4"
+        className="rounded-xl bg-subtle/60 p-4"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
@@ -352,7 +352,7 @@ export function ProgramBuilder() {
                   data-testid={`rename-template-input-${tpl.id}`}
                   value={editingTemplateName}
                   onChange={(e) => setEditingTemplateName(e.target.value)}
-                  className="min-h-11 flex-1 rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground"
+                  className="min-h-11 flex-1 rounded-xl border border-border-strong/75 bg-surface px-3 text-sm text-foreground"
                 />
                 <Button
                   variant="primary"
@@ -428,11 +428,11 @@ export function ProgramBuilder() {
         </div>
 
         {tpl.exercises.length > 0 ? (
-          <ul className="mt-3 space-y-1.5">
+          <ul className="mt-3 divide-y divide-border/70 rounded-xl bg-surface/80 px-3">
             {tpl.exercises.map((ex) => (
               <li
                 key={ex.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
               >
                 <span className="font-medium text-foreground">
                   {ex.supersetGroup ? `[${ex.supersetGroup}] ` : ""}
@@ -450,7 +450,7 @@ export function ProgramBuilder() {
 
         <div className="mt-3">
           <Button
-            variant="subtle"
+            variant="ghost"
             onClick={() => setPickerTemplate(tpl)}
             className="text-xs"
           >
@@ -465,31 +465,28 @@ export function ProgramBuilder() {
   if (loading) {
     return (
       <div className="space-y-4" aria-busy="true" aria-label="Cargando programas">
-        <div className="h-36 w-full rounded-2xl border border-border bg-surface" />
-        <div className="h-44 w-full rounded-2xl border border-border bg-surface" />
+        <div className="h-36 w-full rounded-2xl bg-subtle/60" />
+        <div className="h-44 w-full rounded-2xl bg-subtle/60" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-2xl border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Programas periodizados y plantillas
-            </h1>
-            <p className="mt-1 text-sm text-foreground-secondary">
-              Organiza mesociclos, microciclos y días offline. Iniciar o editar una
-              plantilla nunca altera sesiones pasadas (<strong>INV-02</strong>).
-            </p>
-          </div>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-4 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
+            Programas y plantillas
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
+            Organiza mesociclos, semanas y días. Editar o renombrar una plantilla jamás
+            altera tus sesiones pasadas.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {notice ? (
             <StatusBadge tone="positive" symbol="✓" label={notice} />
           ) : null}
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
           <Button
             variant="primary"
             data-testid="seed-starter-program-btn"
@@ -499,108 +496,108 @@ export function ProgramBuilder() {
             Cargar programa base (4 semanas)
           </Button>
         </div>
+      </header>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <form
-            onSubmit={(e) => void handleCreateProgram(e)}
-            className="space-y-3 rounded-xl border border-border bg-subtle p-4"
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <form
+          onSubmit={(e) => void handleCreateProgram(e)}
+          className="space-y-3 rounded-2xl border border-border bg-surface p-5"
+        >
+          <h2 className="font-display text-base font-semibold text-foreground">
+            Nuevo programa periodizado
+          </h2>
+          <label className="block">
+            <span className="text-xs font-medium text-foreground-secondary">
+              Nombre del programa
+            </span>
+            <input
+              type="text"
+              required
+              data-testid="program-name-input"
+              value={programName}
+              onChange={(e) => setProgramName(e.target.value)}
+              placeholder="Ej. Bloque Fuerza Otoño"
+              className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 text-sm text-foreground placeholder:text-muted"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="block">
+              <span className="text-xs font-medium text-foreground-secondary">
+                Enfoque
+              </span>
+              <select
+                value={programCategory}
+                onChange={(e) =>
+                  setProgramCategory(e.target.value as ProgramCategory)
+                }
+                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 text-sm text-foreground"
+              >
+                {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-foreground-secondary">
+                Semanas
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={52}
+                value={durationWeeks}
+                onChange={(e) => setDurationWeeks(e.target.value)}
+                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 font-mono text-sm tabular-nums text-foreground"
+              />
+            </label>
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            data-testid="create-program-btn"
+            className="w-full"
           >
-            <h2 className="text-sm font-semibold text-foreground">
-              Nuevo programa periodizado
+            <Layers aria-hidden="true" className="h-4 w-4" />
+            Crear programa
+          </Button>
+        </form>
+
+        <form
+          onSubmit={(e) => void handleCreateStandaloneTemplate(e)}
+          className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-surface p-5"
+        >
+          <div className="space-y-3">
+            <h2 className="font-display text-base font-semibold text-foreground">
+              Nueva plantilla suelta
             </h2>
             <label className="block">
               <span className="text-xs font-medium text-foreground-secondary">
-                Nombre del programa
+                Nombre de la plantilla
               </span>
               <input
                 type="text"
                 required
-                data-testid="program-name-input"
-                value={programName}
-                onChange={(e) => setProgramName(e.target.value)}
-                placeholder="Ej. Bloque Fuerza Otoño"
-                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted"
+                data-testid="standalone-template-name-input"
+                value={standaloneName}
+                onChange={(e) => setStandaloneName(e.target.value)}
+                placeholder="Ej. Día brazos rápido"
+                className="mt-1 min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle px-3 text-sm text-foreground placeholder:text-muted"
               />
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className="text-xs font-medium text-foreground-secondary">
-                  Enfoque
-                </span>
-                <select
-                  value={programCategory}
-                  onChange={(e) =>
-                    setProgramCategory(e.target.value as ProgramCategory)
-                  }
-                  className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground"
-                >
-                  {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-xs font-medium text-foreground-secondary">
-                  Semanas
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={52}
-                  value={durationWeeks}
-                  onChange={(e) => setDurationWeeks(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-sm tabular-nums text-foreground"
-                />
-              </label>
-            </div>
-            <Button
-              type="submit"
-              variant="secondary"
-              data-testid="create-program-btn"
-              className="w-full"
-            >
-              <Layers aria-hidden="true" className="h-4 w-4" />
-              Crear programa
-            </Button>
-          </form>
-
-          <form
-            onSubmit={(e) => void handleCreateStandaloneTemplate(e)}
-            className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-subtle p-4"
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            data-testid="create-standalone-template-btn"
+            className="w-full"
           >
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-foreground">
-                Nueva plantilla suelta
-              </h2>
-              <label className="block">
-                <span className="text-xs font-medium text-foreground-secondary">
-                  Nombre de la plantilla
-                </span>
-                <input
-                  type="text"
-                  required
-                  data-testid="standalone-template-name-input"
-                  value={standaloneName}
-                  onChange={(e) => setStandaloneName(e.target.value)}
-                  placeholder="Ej. Día brazos rápido"
-                  className="mt-1 min-h-11 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted"
-                />
-              </label>
-            </div>
-            <Button
-              type="submit"
-              variant="secondary"
-              data-testid="create-standalone-template-btn"
-              className="w-full"
-            >
-              <Plus aria-hidden="true" className="h-4 w-4" />
-              Crear plantilla suelta
-            </Button>
-          </form>
-        </div>
-      </section>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Crear plantilla suelta
+          </Button>
+        </form>
+      </div>
 
       {programs.length === 0 && standaloneTemplates.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-border-strong bg-surface p-6 text-center">
@@ -708,11 +705,11 @@ export function ProgramBuilder() {
           role="dialog"
           aria-modal="true"
           aria-label={`Añadir ejercicio a ${pickerTemplate.name}`}
-          className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/85 p-3 sm:items-center"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-canvas/80 p-3 backdrop-blur-xs sm:items-center"
         >
-          <div className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong bg-surface p-4 shadow-xl">
+          <div className="il-enter flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-border-strong/70 bg-surface p-4 shadow-xl sm:p-5">
             <div className="flex items-center justify-between gap-2 pb-3">
-              <h2 className="truncate text-base font-semibold text-foreground">
+              <h2 className="truncate font-display text-lg font-semibold text-foreground">
                 Añadir a: {pickerTemplate.name}
               </h2>
               <Button
@@ -734,7 +731,7 @@ export function ProgramBuilder() {
                   max={30}
                   value={targetSets}
                   onChange={(e) => setTargetSets(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong/75 bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
                 />
               </label>
               <label className="block">
@@ -744,7 +741,7 @@ export function ProgramBuilder() {
                   min={1}
                   value={repMin}
                   onChange={(e) => setRepMin(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong/75 bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
                 />
               </label>
               <label className="block">
@@ -754,7 +751,7 @@ export function ProgramBuilder() {
                   min={1}
                   value={repMax}
                   onChange={(e) => setRepMax(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong/75 bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
                 />
               </label>
               <label className="block">
@@ -766,7 +763,7 @@ export function ProgramBuilder() {
                   step={0.5}
                   value={targetRir}
                   onChange={(e) => setTargetRir(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong/75 bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
                 />
               </label>
               <label className="block">
@@ -777,7 +774,7 @@ export function ProgramBuilder() {
                   max={900}
                   value={restSeconds}
                   onChange={(e) => setRestSeconds(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong/75 bg-subtle px-2 font-mono text-xs tabular-nums text-foreground"
                 />
               </label>
               <label className="block">
@@ -788,7 +785,7 @@ export function ProgramBuilder() {
                   placeholder="A"
                   value={supersetGroup}
                   onChange={(e) => setSupersetGroup(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong bg-subtle px-2 font-mono text-xs text-foreground placeholder:text-muted"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-border-strong/75 bg-subtle px-2 font-mono text-xs text-foreground placeholder:text-muted"
                 />
               </label>
             </div>
@@ -818,17 +815,17 @@ export function ProgramBuilder() {
                 value={pickerQuery}
                 onChange={(e) => setPickerQuery(e.target.value)}
                 placeholder="Buscar por nombre, músculo o equipo..."
-                className="min-h-11 w-full rounded-xl border border-border-strong bg-subtle pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
+                className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-subtle pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
               />
             </label>
 
-            <ul className="flex-1 space-y-2 overflow-y-auto pr-1">
+            <ul className="flex-1 divide-y divide-border/70 overflow-y-auto rounded-xl bg-subtle/40 pr-1">
               {catalogResults.map((ex) => (
                 <li key={ex.id}>
                   <button
                     type="button"
                     onClick={() => void handleAddExerciseToTemplate(ex)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-subtle px-3 py-2 text-left hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">
@@ -847,7 +844,7 @@ export function ProgramBuilder() {
         </div>
       ) : null}
 
-      <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
         {HEALTH_DISCLAIMER}
       </footer>
     </div>

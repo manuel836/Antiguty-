@@ -94,7 +94,7 @@ export default function PrivacyPage() {
           </div>
         </section>
 
-        <footer className="rounded-2xl border border-border bg-subtle p-4 text-xs leading-relaxed text-foreground-secondary">
+        <footer className="border-t border-border/80 pt-6 text-xs leading-relaxed text-foreground-secondary">
           {HEALTH_DISCLAIMER}
         </footer>
       </main>
