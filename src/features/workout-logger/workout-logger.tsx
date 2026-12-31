@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -18,7 +18,6 @@ import {
   ShieldAlert,
   Smartphone,
   Sparkles,
-  Trash2,
   X,
 } from "lucide-react";
 import type { NetProgressionBreakdown } from "@/entities/analytics";
@@ -49,7 +48,9 @@ import type { LocalWorkoutTemplateRecord } from "@/entities/program/lib/program-
 import type { LimbSide } from "@/entities/session";
 import {
   adjustWallClockTimer,
+  deserializeRestTimerSnapshot,
   resolveRestTimerDuration,
+  serializeRestTimerSnapshot,
   startWallClockTimer,
   type WallClockRestTimer,
 } from "@/entities/session/lib/rest-timer";
@@ -66,6 +67,7 @@ import {
   type SetDraftInput,
 } from "@/entities/session/lib/set-autofill";
 import { SmartSwapDialog } from "@/features/injury-swap/smart-swap-dialog";
+import { LoggedSetRow } from "@/features/workout-logger/logged-set-row";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import {
   addExerciseToActiveSessionOffline,
@@ -83,6 +85,7 @@ import {
   startWorkoutSessionOffline,
   swapExerciseInActiveSessionOffline,
   updateSessionReadinessOffline,
+  updateWorkoutSetOffline,
   upsertLimitationOffline,
   type LocalExerciseRecord,
   type LocalLimitationRecord,
@@ -90,6 +93,7 @@ import {
   type LocalWorkoutSessionRecord,
   type LocalWorkoutSetRecord,
   type StarterTemplateDefinition,
+  type UpdateWorkoutSetPatch,
 } from "@/shared/db/local-db";
 import { cn } from "@/shared/lib/cn";
 import { useScreenWakeLock } from "@/shared/lib/mobile-gym";
@@ -102,6 +106,8 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
 import { RestTimerDock } from "@/widgets/rest-timer-dock/rest-timer-dock";
+
+const REST_TIMER_STORAGE_KEY = "ironledger.active-rest-timer.v1";
 
 function toExerciseSummary(record: LocalExerciseRecord): ExerciseSummary {
   return {
@@ -280,6 +286,17 @@ export function WorkoutLogger() {
         if (current) {
           setSession(current.session);
           setSessionSets(current.sets);
+          try {
+            const persistedTimer = deserializeRestTimerSnapshot(
+              window.localStorage.getItem(REST_TIMER_STORAGE_KEY),
+              current.session.id,
+            );
+            if (persistedTimer) {
+              setTimer(persistedTimer);
+            }
+          } catch {
+            // Ignore storage read errors gracefully
+          }
           await loadPreviousForExercises(
             current.session.exercises,
             current.session.id,
@@ -304,6 +321,24 @@ export function WorkoutLogger() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      if (session && timer && timer.status === "running") {
+        window.localStorage.setItem(
+          REST_TIMER_STORAGE_KEY,
+          serializeRestTimerSnapshot(session.id, timer),
+        );
+      } else {
+        window.localStorage.removeItem(REST_TIMER_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage write errors gracefully
+    }
+  }, [session, timer]);
 
   const catalogById = useMemo(
     () => new Map(fullCatalog.map((item) => [item.id, item])),
@@ -626,13 +661,26 @@ export function WorkoutLogger() {
     }
   };
 
-  const handleDeleteSet = async (setId: string) => {
+  const handleDeleteSet = useCallback(async (setId: string) => {
     const removed = await deleteSetOfflineFirst(localDb, setId);
     if (removed) {
       setSessionSets((prev) => prev.filter((item) => item.id !== setId));
       notifyOutboxChanged();
     }
-  };
+  }, []);
+
+  const handleUpdateSet = useCallback(
+    async (setId: string, patch: UpdateWorkoutSetPatch) => {
+      const updated = await updateWorkoutSetOffline(localDb, setId, patch);
+      if (updated) {
+        setSessionSets((prev) =>
+          prev.map((item) => (item.id === setId ? updated : item)),
+        );
+        notifyOutboxChanged();
+      }
+    },
+    [],
+  );
 
   const currentReadinessDraft: ReadinessDraft = session
     ? (readinessDrafts[session.id] ?? {
@@ -1379,60 +1427,15 @@ export function WorkoutLogger() {
                         aria-label={`Series registradas de ${exercise.exerciseName}`}
                       >
                         {logged.map((item) => (
-                          <li
+                          <LoggedSetRow
                             key={item.id}
-                            className={cn(
-                              "flex items-center justify-between gap-2 px-3 py-2 text-sm",
-                              item.isWarmup && "bg-warning-subtle/35",
-                            )}
-                          >
-                            <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono tabular-nums">
-                              <span
-                                className={cn(
-                                  "inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-1.5 text-xs font-bold",
-                                  item.isWarmup
-                                    ? "bg-warning-subtle text-warning"
-                                    : "bg-surface text-foreground",
-                                )}
-                              >
-                                {item.isWarmup ? "C" : item.setNumber}
-                              </span>
-                              {item.limbSide !== "both" ? (
-                                <span className="rounded bg-surface px-1.5 py-0.5 text-xs font-semibold uppercase text-accent">
-                                  {item.limbSide === "left" ? "L" : "R"}
-                                </span>
-                              ) : null}
-                              <span className="font-semibold text-foreground">
-                                {exercise.isBodyweight
-                                  ? item.addedBodyweightKg !== null &&
-                                    item.addedBodyweightKg !== undefined &&
-                                    item.addedBodyweightKg > 0
-                                    ? `+${formatWeightDisplay(item.addedBodyweightKg, prefs.weightUnit)}`
-                                    : "Peso corp."
-                                  : formatWeightDisplay(item.weightKg, prefs.weightUnit)}
-                              </span>
-                              <span className="text-foreground-secondary">×</span>
-                              <span className="font-semibold text-foreground">
-                                {item.reps !== null ? `${item.reps}` : "—"}
-                              </span>
-                              <span className="text-xs text-muted">
-                                {item.reachedFailure
-                                  ? "@ F"
-                                  : item.effortValue !== null
-                                    ? `@ ${item.effortValue} ${(item.effortScale ?? prefs.effortScale).toUpperCase()}`
-                                    : "@ —"}
-                              </span>
-                            </div>
-
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Eliminar serie"
-                              onClick={() => void handleDeleteSet(item.id)}
-                            >
-                              <Trash2 aria-hidden="true" className="h-4 w-4 text-foreground-secondary" />
-                            </Button>
-                          </li>
+                            item={item}
+                            isBodyweight={exercise.isBodyweight}
+                            weightUnit={prefs.weightUnit}
+                            effortScale={prefs.effortScale}
+                            onUpdate={handleUpdateSet}
+                            onDelete={handleDeleteSet}
+                          />
                         ))}
                       </ul>
                     ) : null}

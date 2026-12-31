@@ -12,6 +12,7 @@ import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import { localDb, type LocalExerciseRecord } from "@/shared/db/local-db";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { notifyOutboxChanged } from "@/widgets/app-shell/app-shell";
 
 const CATEGORIES: Array<{ value: string; label: string }> = [
   { value: "all", label: "Todas" },
@@ -35,6 +36,8 @@ export default function ExercisesCatalogPage() {
   const [joints, setJoints] = useState("");
   const [isUnilateral, setIsUnilateral] = useState(false);
 
+  const [visibleLimit, setVisibleLimit] = useState(60);
+
   const refresh = async (q: string, cat: string) => {
     await ensureCatalogSeeded(localDb);
     const results = await searchExercisesOffline(localDb, {
@@ -47,20 +50,25 @@ export default function ExercisesCatalogPage() {
 
   useEffect(() => {
     let active = true;
-    const run = async () => {
-      await ensureCatalogSeeded(localDb);
-      const results = await searchExercisesOffline(localDb, {
-        query,
-        category,
-      });
-      if (active) {
-        setItems(results);
-        setLoading(false);
-      }
-    };
-    void run();
+    const delayMs = query.trim().length > 0 ? 150 : 0;
+    const timerId = setTimeout(() => {
+      const run = async () => {
+        await ensureCatalogSeeded(localDb);
+        const results = await searchExercisesOffline(localDb, {
+          query,
+          category,
+        });
+        if (active) {
+          setItems(results);
+          setVisibleLimit(60);
+          setLoading(false);
+        }
+      };
+      void run();
+    }, delayMs);
     return () => {
       active = false;
+      clearTimeout(timerId);
     };
   }, [query, category]);
 
@@ -81,6 +89,7 @@ export default function ExercisesCatalogPage() {
       jointsInvolved: parsedJoints,
       isUnilateral,
     });
+    notifyOutboxChanged();
     setName("");
     setJoints("");
     setIsUnilateral(false);
@@ -229,37 +238,49 @@ export default function ExercisesCatalogPage() {
           </p>
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {items.map((ex) => {
-            const coverage = getAnatomicalCoverage(ex);
-            return (
-              <li
-                key={ex.id}
-                className="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-surface p-4"
+        <div className="space-y-4">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {items.slice(0, visibleLimit).map((ex) => {
+              const coverage = getAnatomicalCoverage(ex);
+              return (
+                <li
+                  key={ex.id}
+                  className="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-surface p-4"
+                >
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">{ex.name}</h2>
+                    <p className="mt-1 text-xs capitalize text-muted">
+                      {ex.category} · {ex.equipment}
+                    </p>
+                    <p className="mt-1 text-xs text-foreground-secondary">
+                      Primario: {ex.primaryMuscles.join(", ") || "no especificado"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {ex.isUnilateral ? (
+                      <StatusBadge tone="accent" label="Unilateral" />
+                    ) : null}
+                    {coverage === "coverage_unknown" ? (
+                      <StatusBadge tone="neutral" label="Cobertura desconocida" />
+                    ) : (
+                      <StatusBadge tone="positive" label="Anatomía completa" />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {items.length > visibleLimit ? (
+            <div className="flex justify-center">
+              <Button
+                variant="secondary"
+                onClick={() => setVisibleLimit((prev) => prev + 60)}
               >
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground">{ex.name}</h2>
-                  <p className="mt-1 text-xs capitalize text-muted">
-                    {ex.category} · {ex.equipment}
-                  </p>
-                  <p className="mt-1 text-xs text-foreground-secondary">
-                    Primario: {ex.primaryMuscles.join(", ") || "no especificado"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {ex.isUnilateral ? (
-                    <StatusBadge tone="accent" label="Unilateral" />
-                  ) : null}
-                  {coverage === "coverage_unknown" ? (
-                    <StatusBadge tone="neutral" label="Cobertura desconocida" />
-                  ) : (
-                    <StatusBadge tone="positive" label="Anatomía completa" />
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                Mostrar más ({items.length - visibleLimit} restantes)
+              </Button>
+            </div>
+          ) : null}
+        </div>
       )}
 
       <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">

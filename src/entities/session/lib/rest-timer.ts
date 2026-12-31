@@ -145,3 +145,71 @@ export function formatRestClock(totalSeconds: number): string {
   const seconds = clamped % 60;
   return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 }
+
+export interface PersistedRestTimerSnapshot {
+  sessionId: string;
+  timer: WallClockRestTimer;
+}
+
+const VALID_CASCADE_REASONS: readonly RestTimerCascadeReason[] = [
+  "warmup",
+  "unilateral_first_limb",
+  "exercise_target",
+  "user_default",
+  "fallback_180",
+];
+
+export function serializeRestTimerSnapshot(
+  sessionId: string,
+  timer: WallClockRestTimer,
+): string {
+  return JSON.stringify({ sessionId, timer });
+}
+
+/**
+ * Rehidrata un temporizador activo desde JSON persistido, descartando
+ * datos corruptos, de otra sesión o ya expirados.
+ */
+export function deserializeRestTimerSnapshot(
+  raw: string | null,
+  expectedSessionId: string,
+  nowMs = Date.now(),
+): WallClockRestTimer | null {
+  if (!raw || !expectedSessionId) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<PersistedRestTimerSnapshot>;
+    if (parsed.sessionId !== expectedSessionId || !parsed.timer) {
+      return null;
+    }
+    const t = parsed.timer;
+    if (
+      typeof t.targetEndTimestamp !== "number" ||
+      !Number.isFinite(t.targetEndTimestamp) ||
+      typeof t.initialDurationSeconds !== "number" ||
+      !Number.isFinite(t.initialDurationSeconds) ||
+      t.initialDurationSeconds < 0 ||
+      typeof t.exerciseName !== "string" ||
+      !VALID_CASCADE_REASONS.includes(t.reason)
+    ) {
+      return null;
+    }
+    const remaining = getRemainingSeconds(
+      { targetEndTimestamp: t.targetEndTimestamp },
+      nowMs,
+    );
+    if (remaining <= 0) {
+      return null;
+    }
+    return {
+      targetEndTimestamp: t.targetEndTimestamp,
+      initialDurationSeconds: t.initialDurationSeconds,
+      reason: t.reason,
+      exerciseName: t.exerciseName,
+      status: "running",
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { DEFAULT_APP_URL } from "@/shared/config/brand";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://ironledger.example";
+  const baseUrl = DEFAULT_APP_URL;
 
   return {
     rules: [

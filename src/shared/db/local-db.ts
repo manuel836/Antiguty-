@@ -23,9 +23,10 @@ import {
   serializeFullBackupJson,
   serializeWorkoutSetsCsv,
   type CsvImportPlan,
+  type FullBackupRestorePlan,
 } from "@/entities/session/lib/data-portability";
 import {
-  prepareOutboxBatch,
+  prepareOutboxBatchWithSuperseded,
   type OutboxSyncTransport,
 } from "@/entities/session/lib/outbox-sync";
 import type { EffortScale, LimbSide, SessionStatus } from "@/entities/session";
@@ -66,7 +67,8 @@ export type OutboxEntity =
   | "workout_sets"
   | "workout_templates"
   | "training_limitations"
-  | "body_metrics";
+  | "body_metrics"
+  | "coach_clients";
 
 export interface OutboxMutation {
   id: string; // client_mutation_id (UUID v4)
@@ -448,6 +450,77 @@ export async function recordSetOfflineFirst(
   });
 
   return { set: setRecord, mutation };
+}
+
+export interface UpdateWorkoutSetPatch {
+  weightKg?: number | null;
+  addedBodyweightKg?: number | null;
+  reps?: number | null;
+  effortScale?: EffortScale | null;
+  effortValue?: number | null;
+  isWarmup?: boolean;
+  reachedFailure?: boolean;
+}
+
+/**
+ * Edita una serie ya registrada in-place preservando campos inmutables
+ * (id, sessionId, exerciseId, setNumber, performedAt) y encola el upsert en syncOutbox.
+ */
+export async function updateWorkoutSetOffline(
+  db: TrainingLocalDB,
+  setId: string,
+  patch: UpdateWorkoutSetPatch,
+): Promise<LocalWorkoutSetRecord | null> {
+  const mutationId = crypto.randomUUID();
+  const nowIso = new Date().toISOString();
+  let updated: LocalWorkoutSetRecord | null = null;
+
+  await db.transaction("rw", db.sets, db.syncOutbox, async () => {
+    const existing = await db.sets.get(setId);
+    if (!existing) {
+      return;
+    }
+    const nextEffortValue =
+      patch.effortValue !== undefined ? patch.effortValue : existing.effortValue;
+    const nextEffortScale =
+      nextEffortValue === null
+        ? null
+        : patch.effortScale !== undefined
+          ? patch.effortScale
+          : (existing.effortScale ?? "rir");
+
+    const next: LocalWorkoutSetRecord = {
+      ...existing,
+      weightKg: patch.weightKg !== undefined ? patch.weightKg : existing.weightKg,
+      addedBodyweightKg:
+        patch.addedBodyweightKg !== undefined
+          ? patch.addedBodyweightKg
+          : (existing.addedBodyweightKg ?? null),
+      reps: patch.reps !== undefined ? patch.reps : existing.reps,
+      effortScale: nextEffortScale,
+      effortValue: nextEffortValue,
+      isWarmup: patch.isWarmup !== undefined ? patch.isWarmup : existing.isWarmup,
+      reachedFailure:
+        patch.reachedFailure !== undefined
+          ? patch.reachedFailure
+          : existing.reachedFailure,
+      clientMutationId: mutationId,
+      syncStatus: "pending",
+    };
+
+    updated = next;
+    await db.sets.put(next);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "workout_sets",
+      operation: "upsert",
+      payload: { ...next, updatedAt: nowIso },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+  });
+
+  return updated;
 }
 
 export async function startWorkoutSessionOffline(
@@ -1646,8 +1719,9 @@ export async function upsertCoachClientOffline(
   const nowIso = new Date().toISOString();
   let record: LocalCoachClientRecord | null = null;
 
-  await db.transaction("rw", db.coachClients, async () => {
+  await db.transaction("rw", db.coachClients, db.syncOutbox, async () => {
     const existing = input.id ? await db.coachClients.get(input.id) : undefined;
+    const mutationId = crypto.randomUUID();
     record = {
       id: existing?.id ?? input.id ?? crypto.randomUUID(),
       name,
@@ -1659,10 +1733,18 @@ export async function upsertCoachClientOffline(
       feedbackNotes: existing?.feedbackNotes ?? [],
       createdAt: existing?.createdAt ?? nowIso,
       updatedAt: nowIso,
-      clientMutationId: crypto.randomUUID(),
+      clientMutationId: mutationId,
       syncStatus: "pending",
     };
     await db.coachClients.put(record);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "coach_clients",
+      operation: "upsert",
+      payload: { ...record },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
   });
 
   if (!record) {
@@ -1680,7 +1762,7 @@ export async function listCoachClientsOffline(
 
 /**
  * Asigna a un atleta una copia profunda e independiente de un programa (INV-02).
- * La copia (programa + días) se encola en syncOutbox como cualquier programa propio.
+ * La copia (programa + días) y la ficha del atleta se encolan en syncOutbox.
  */
 export async function assignProgramToCoachClientOffline(
   db: TrainingLocalDB,
@@ -1735,6 +1817,14 @@ export async function assignProgramToCoachClientOffline(
         });
       }
       await db.coachClients.put(nextClient);
+      await db.syncOutbox.put({
+        id: nextClient.clientMutationId,
+        entity: "coach_clients",
+        operation: "upsert",
+        payload: { ...nextClient },
+        createdAt: nowMs + snapshot.templates.length + 2,
+        retryCount: 0,
+      });
     },
   );
 
@@ -1795,12 +1885,24 @@ export async function deleteCoachClientOffline(
   db: TrainingLocalDB,
   clientId: string,
 ): Promise<boolean> {
-  const existing = await db.coachClients.get(clientId);
-  if (!existing) {
-    return false;
-  }
-  await db.coachClients.delete(clientId);
-  return true;
+  let deleted = false;
+  await db.transaction("rw", db.coachClients, db.syncOutbox, async () => {
+    const existing = await db.coachClients.get(clientId);
+    if (!existing) {
+      return;
+    }
+    await db.coachClients.delete(clientId);
+    await db.syncOutbox.put({
+      id: crypto.randomUUID(),
+      entity: "coach_clients",
+      operation: "delete",
+      payload: { id: clientId },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+    deleted = true;
+  });
+  return deleted;
 }
 
 async function patchCoachClient(
@@ -1809,19 +1911,28 @@ async function patchCoachClient(
   apply: (client: LocalCoachClientRecord) => LocalCoachClientRecord,
 ): Promise<LocalCoachClientRecord | null> {
   let updated: LocalCoachClientRecord | null = null;
-  await db.transaction("rw", db.coachClients, async () => {
+  await db.transaction("rw", db.coachClients, db.syncOutbox, async () => {
     const existing = await db.coachClients.get(clientId);
     if (!existing) {
       return;
     }
+    const mutationId = crypto.randomUUID();
     const next: LocalCoachClientRecord = {
       ...apply(existing),
       updatedAt: new Date().toISOString(),
-      clientMutationId: crypto.randomUUID(),
+      clientMutationId: mutationId,
       syncStatus: "pending",
     };
     updated = next;
     await db.coachClients.put(next);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "coach_clients",
+      operation: "upsert",
+      payload: { ...next },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
   });
   return updated;
 }
@@ -1899,8 +2010,210 @@ export async function exportAllUserDataOffline(
 }
 
 /**
- * Reconcilia un lote de syncOutbox contra un transporte pluggable (p. ej. Supabase REST/RPC)
- * preservando idempotencia por clientMutationId. Solo marca synced si la revisión local coincide.
+ * Restaura de forma atómica e idempotente (por UUID) un respaldo completo JSON
+ * exportado por IronLedger y encola las mutaciones correspondientes en syncOutbox.
+ */
+export async function restoreFullBackupOffline(
+  db: TrainingLocalDB,
+  plan: FullBackupRestorePlan,
+): Promise<{
+  restoredCount: number;
+  sessions: number;
+  sets: number;
+  programs: number;
+  templates: number;
+}> {
+  if (!plan.valid) {
+    throw new Error(plan.error ?? "Respaldo JSON inválido.");
+  }
+
+  const baseMs = Date.now();
+  let seq = 0;
+
+  await db.transaction(
+    "rw",
+    [
+      db.exercises,
+      db.programs,
+      db.templates,
+      db.sessions,
+      db.sets,
+      db.limitations,
+      db.bodyMetrics,
+      db.nutritionLogs,
+      db.coachClients,
+      db.syncOutbox,
+    ],
+    async () => {
+      for (const ex of plan.customExercises) {
+        const normalized: LocalExerciseRecord = {
+          ...ex,
+          ownerUserId: ex.ownerUserId || "local-user",
+        };
+        await db.exercises.put(normalized);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: crypto.randomUUID(),
+          entity: "exercises",
+          operation: "upsert",
+          payload: { ...normalized, updatedAt: new Date().toISOString() },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      for (const prog of plan.programs) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalProgramRecord = {
+          ...prog,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.programs.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "programs",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      for (const tpl of plan.templates) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalWorkoutTemplateRecord = {
+          ...tpl,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.templates.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "workout_templates",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      for (const sess of plan.sessions) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalWorkoutSessionRecord = {
+          ...sess,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.sessions.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "workout_sessions",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      for (const setItem of plan.sets) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalWorkoutSetRecord = {
+          ...setItem,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.sets.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "workout_sets",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      for (const lim of plan.limitations) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalLimitationRecord = {
+          ...lim,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.limitations.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "training_limitations",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      for (const bm of plan.bodyMetrics) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalBodyMetricRecord = {
+          ...bm,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.bodyMetrics.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "body_metrics",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+
+      if (plan.nutritionLogs.length > 0) {
+        await db.nutritionLogs.bulkPut(plan.nutritionLogs);
+      }
+
+      for (const client of plan.coachClients) {
+        const mutationId = crypto.randomUUID();
+        const next: LocalCoachClientRecord = {
+          ...client,
+          clientMutationId: mutationId,
+          syncStatus: "pending",
+        };
+        await db.coachClients.put(next);
+        seq += 1;
+        await db.syncOutbox.put({
+          id: mutationId,
+          entity: "coach_clients",
+          operation: "upsert",
+          payload: { ...next },
+          createdAt: baseMs + seq,
+          retryCount: 0,
+        });
+      }
+    },
+  );
+
+  return {
+    restoredCount: plan.totalRecords,
+    sessions: plan.sessions.length,
+    sets: plan.sets.length,
+    programs: plan.programs.length,
+    templates: plan.templates.length,
+  };
+}
+
+/**
+ * Reconcilia un lote de syncOutbox contra un transporte pluggable (p. ej. Firestore)
+ * preservando idempotencia por clientMutationId. Elimina también los IDs fusionados
+ * reemplazados y solo marca synced si la revisión local coincide.
  */
 export async function drainOutboxWithTransport(
   db: TrainingLocalDB,
@@ -1912,7 +2225,10 @@ export async function drainOutboxWithTransport(
     return { ackedCount: 0, failedCount: 0, remainingCount: 0 };
   }
 
-  const batch = prepareOutboxBatch(pending, maxBatchSize);
+  const { batch, supersededByWinnerId } = prepareOutboxBatchWithSuperseded(
+    pending,
+    maxBatchSize,
+  );
   const byId = new Map(batch.map((m) => [m.id, m]));
   const result = await transport.pushBatch(batch);
 
@@ -1928,12 +2244,17 @@ export async function drainOutboxWithTransport(
       db.sets,
       db.limitations,
       db.bodyMetrics,
+      db.coachClients,
       db.syncOutbox,
     ],
     async () => {
       for (const mutationId of ackedSet) {
         const mutation = byId.get(mutationId);
         await db.syncOutbox.delete(mutationId);
+        const supersededIds = supersededByWinnerId[mutationId];
+        if (supersededIds && supersededIds.length > 0) {
+          await db.syncOutbox.bulkDelete(supersededIds);
+        }
         if (!mutation || mutation.operation !== "upsert") {
           continue;
         }
@@ -1972,6 +2293,11 @@ export async function drainOutboxWithTransport(
           const rec = await db.bodyMetrics.get(recordId);
           if (rec && rec.clientMutationId === mutationId) {
             await db.bodyMetrics.put({ ...rec, syncStatus: "synced" });
+          }
+        } else if (mutation.entity === "coach_clients") {
+          const rec = await db.coachClients.get(recordId);
+          if (rec && rec.clientMutationId === mutationId) {
+            await db.coachClients.put({ ...rec, syncStatus: "synced" });
           }
         }
       }

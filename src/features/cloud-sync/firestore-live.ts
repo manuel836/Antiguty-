@@ -8,6 +8,8 @@ import {
   query,
   setDoc,
   where,
+  type DocumentChange,
+  type DocumentData,
   type Unsubscribe,
 } from "firebase/firestore";
 import {
@@ -15,6 +17,7 @@ import {
   buildCloudDocId,
   createFirestoreOutboxTransport,
   deserializeCloudRecord,
+  normalizeRecordId,
   serializeLocalRecord,
   type CloudCollectionName,
   type CloudDocWriter,
@@ -36,8 +39,13 @@ import type {
 } from "@/entities/program/lib/program-hierarchy";
 import { firestoreDb } from "@/shared/firebase/client";
 import { handleFirestoreError, OperationType } from "@/shared/firebase/errors";
+import { clearNutritionProfile } from "@/shared/lib/nutrition-profile";
+import { saveLocalPreferences } from "@/shared/lib/preferences";
 
 const LAST_CLOUD_UID_KEY = "ironledger.last-cloud-uid.v1";
+
+/** Evita re-subir logs de nutrición sin cambios en cada ciclo de sincronización. */
+const syncedNutritionRevisionByKey = new Map<string, string>();
 
 export function readLastCloudUid(): string | null {
   if (typeof window === "undefined") {
@@ -66,10 +74,20 @@ export function writeLastCloudUid(uid: string | null): void {
 }
 
 /**
- * Limpia datos privados locales (conservando el catálogo semilla público)
+ * Limpia datos privados locales (IndexedDB + perfil de salud/metas nutricionales en localStorage,
+ * conservando el catálogo semilla público y preferencias de interfaz como tema/unidades)
  * para evitar que la sesión de una cuenta se mezcle con otra en el mismo navegador.
  */
 export async function clearPrivateLocalData(db: TrainingLocalDB): Promise<void> {
+  syncedNutritionRevisionByKey.clear();
+  clearNutritionProfile();
+  saveLocalPreferences({
+    targetKcal: null,
+    targetProteinG: null,
+    targetCarbsG: null,
+    targetFatG: null,
+  });
+
   await db.transaction(
     "rw",
     [
@@ -146,23 +164,134 @@ function isIncomingNewerOrEqual(
   return remoteMs >= localMs;
 }
 
-async function applyRemoteCollectionToDexie(
+async function hasPendingOutboxForRecord(
+  db: TrainingLocalDB,
+  recordId: string,
+): Promise<boolean> {
+  const pending = await db.syncOutbox.toArray();
+  return pending.some(
+    (m) => m.operation === "upsert" && typeof m.payload.id === "string" && m.payload.id === recordId,
+  );
+}
+
+async function deleteLocalRecordIfSynced(
   db: TrainingLocalDB,
   collectionName: CloudCollectionName,
-  docs: Array<Record<string, unknown>>,
-): Promise<void> {
-  if (docs.length === 0) {
-    return;
+  recordId: string,
+  ownerId: string,
+): Promise<boolean> {
+  if (!recordId || (await hasPendingOutboxForRecord(db, recordId))) {
+    return false;
   }
-  for (const raw of docs) {
+  switch (collectionName) {
+    case "custom_exercises": {
+      const existing = await db.exercises.get(recordId);
+      if (existing && existing.ownerUserId) {
+        await db.exercises.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "programs": {
+      const existing = await db.programs.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.programs.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "workout_templates": {
+      const existing = await db.templates.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.templates.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "workout_sessions": {
+      const existing = await db.sessions.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.sessions.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "workout_sets": {
+      const existing = await db.sets.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.sets.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "training_limitations": {
+      const existing = await db.limitations.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.limitations.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "body_metrics": {
+      const existing = await db.bodyMetrics.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.bodyMetrics.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+    case "nutrition_logs": {
+      const existing = await db.nutritionLogs.get(recordId);
+      if (existing) {
+        await db.nutritionLogs.delete(recordId);
+        syncedNutritionRevisionByKey.delete(`${ownerId}:${recordId}`);
+        return true;
+      }
+      return false;
+    }
+    case "coach_clients": {
+      const existing = await db.coachClients.get(recordId);
+      if (existing && existing.syncStatus === "synced") {
+        await db.coachClients.delete(recordId);
+        return true;
+      }
+      return false;
+    }
+  }
+}
+
+async function applyRemoteChangesToDexie(
+  db: TrainingLocalDB,
+  ownerId: string,
+  collectionName: CloudCollectionName,
+  changes: DocumentChange<DocumentData>[],
+): Promise<boolean> {
+  if (changes.length === 0) {
+    return false;
+  }
+
+  let mutated = false;
+
+  for (const change of changes) {
+    const raw = change.doc.data() as Record<string, unknown>;
+    if (change.type === "removed") {
+      const recordId = normalizeRecordId(raw.recordId);
+      if (await deleteLocalRecordIfSynced(db, collectionName, recordId, ownerId)) {
+        mutated = true;
+      }
+      continue;
+    }
+
     const record = deserializeCloudRecord(collectionName, raw);
     if (!record || typeof record.id !== "string") {
       continue;
     }
     const id = record.id;
+
     switch (collectionName) {
       case "custom_exercises": {
         await db.exercises.put(record as unknown as LocalExerciseRecord);
+        mutated = true;
         break;
       }
       case "programs": {
@@ -173,6 +302,7 @@ async function applyRemoteCollectionToDexie(
             isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt))
         ) {
           await db.programs.put(record as unknown as LocalProgramRecord);
+          mutated = true;
         }
         break;
       }
@@ -184,6 +314,7 @@ async function applyRemoteCollectionToDexie(
             isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt))
         ) {
           await db.templates.put(record as unknown as LocalWorkoutTemplateRecord);
+          mutated = true;
         }
         break;
       }
@@ -195,13 +326,19 @@ async function applyRemoteCollectionToDexie(
             isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt))
         ) {
           await db.sessions.put(record as unknown as LocalWorkoutSessionRecord);
+          mutated = true;
         }
         break;
       }
       case "workout_sets": {
         const existing = await db.sets.get(id);
-        if (!existing) {
+        if (
+          !existing ||
+          (existing.syncStatus === "synced" &&
+            isIncomingNewerOrEqual(existing.performedAt, raw.updatedAt))
+        ) {
           await db.sets.put(record as unknown as LocalWorkoutSetRecord);
+          mutated = true;
         }
         break;
       }
@@ -213,6 +350,7 @@ async function applyRemoteCollectionToDexie(
             isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt))
         ) {
           await db.limitations.put(record as unknown as LocalLimitationRecord);
+          mutated = true;
         }
         break;
       }
@@ -224,6 +362,7 @@ async function applyRemoteCollectionToDexie(
             isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt))
         ) {
           await db.bodyMetrics.put(record as unknown as LocalBodyMetricRecord);
+          mutated = true;
         }
         break;
       }
@@ -231,6 +370,10 @@ async function applyRemoteCollectionToDexie(
         const existing = await db.nutritionLogs.get(id);
         if (!existing || isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt)) {
           await db.nutritionLogs.put(record as unknown as LocalNutritionLogRecord);
+          if (typeof record.updatedAt === "string") {
+            syncedNutritionRevisionByKey.set(`${ownerId}:${id}`, record.updatedAt);
+          }
+          mutated = true;
         }
         break;
       }
@@ -242,17 +385,19 @@ async function applyRemoteCollectionToDexie(
             isIncomingNewerOrEqual(existing.updatedAt, record.updatedAt))
         ) {
           await db.coachClients.put(record as unknown as LocalCoachClientRecord);
+          mutated = true;
         }
         break;
       }
     }
   }
+
+  return mutated;
 }
 
 /**
  * Suscribe listeners en tiempo real para las 9 colecciones privadas del usuario
- * autenticado (`where("ownerId", "==", uid)`). Debe invocarse únicamente dentro
- * de `onAuthStateChanged` cuando `user` es no nulo.
+ * autenticado (`where("ownerId", "==", uid)`), propagando altas, ediciones y borrados.
  */
 export function subscribeUserCloudCollections(
   db: TrainingLocalDB,
@@ -270,12 +415,12 @@ export function subscribeUserCloudCollections(
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        const docs = snapshot.docs.map(
-          (snap) => snap.data() as Record<string, unknown>,
-        );
-        void applyRemoteCollectionToDexie(db, collectionName, docs)
-          .then(() => {
-            onSynced?.();
+        const changes = snapshot.docChanges();
+        void applyRemoteChangesToDexie(db, ownerId, collectionName, changes)
+          .then((mutated) => {
+            if (mutated) {
+              onSynced?.();
+            }
           })
           .catch((err) => onError?.(err));
       },
@@ -298,8 +443,41 @@ export function subscribeUserCloudCollections(
 }
 
 /**
- * Reconcilia la cola syncOutbox y sube registros locales pendientes de las
- * 9 colecciones (aislando errores por documento y filtrando ejercicios por dueño).
+ * Indica si existen mutaciones o registros locales pendientes de subir a Firestore,
+ * evitando ciclos innecesarios de sincronización.
+ */
+export async function hasPendingLocalSyncWork(
+  db: TrainingLocalDB,
+  ownerId: string,
+): Promise<boolean> {
+  if ((await db.syncOutbox.count()) > 0) {
+    return true;
+  }
+  const [exercises, nutritionLogs, coachClients] = await Promise.all([
+    db.exercises.toArray(),
+    db.nutritionLogs.toArray(),
+    db.coachClients.toArray(),
+  ]);
+  if (exercises.some((ex) => ex.ownerUserId === "local-user")) {
+    return true;
+  }
+  if (coachClients.some((c) => c.syncStatus !== "synced")) {
+    return true;
+  }
+  if (
+    nutritionLogs.some(
+      (log) => syncedNutritionRevisionByKey.get(`${ownerId}:${log.id}`) !== log.updatedAt,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Reconcilia por completo la cola syncOutbox (sin tope artificial de 200 mutaciones)
+ * y sube registros locales pendientes de las colecciones adicionales sin re-subir
+ * documentos ya sincronizados.
  */
 export async function syncAllLocalDataToCloud(
   db: TrainingLocalDB,
@@ -316,7 +494,7 @@ export async function syncAllLocalDataToCloud(
   let totalFailed = 0;
   let remaining = await db.syncOutbox.count();
 
-  for (let pass = 0; pass < 4 && remaining > 0; pass += 1) {
+  for (let pass = 0; pass < 50 && remaining > 0; pass += 1) {
     const res = await drainOutboxWithTransport(db, transport, 50);
     totalAcked += res.ackedCount;
     totalFailed += res.failedCount;
@@ -333,11 +511,11 @@ export async function syncAllLocalDataToCloud(
     db.coachClients.toArray(),
   ]);
 
-  // Solo sube ejercicios personalizados cuyo ownerUserId coincide con el usuario activo.
-  const customExercises = exercises.filter(
-    (ex) => Boolean(ex.ownerUserId) && ex.ownerUserId === ownerId,
+  // Reclama y sube ejercicios personalizados creados offline ("local-user") bajo el usuario activo.
+  const unclaimedCustomExercises = exercises.filter(
+    (ex) => ex.ownerUserId === "local-user",
   );
-  for (const ex of customExercises) {
+  for (const ex of unclaimedCustomExercises) {
     const data = serializeLocalRecord("custom_exercises", ownerId, {
       ...ex,
     } as unknown as Record<string, unknown>);
@@ -350,13 +528,19 @@ export async function syncAllLocalDataToCloud(
         buildCloudDocId(ownerId, ex.id),
         data,
       );
+      await db.exercises.put({ ...ex, ownerUserId: ownerId });
       uploadedExtras += 1;
     } catch {
       totalFailed += 1;
     }
   }
 
+  // Solo sube logs de nutrición nuevos o modificados desde la última sincronización.
   for (const log of nutritionLogs) {
+    const revKey = `${ownerId}:${log.id}`;
+    if (syncedNutritionRevisionByKey.get(revKey) === log.updatedAt) {
+      continue;
+    }
     const data = serializeLocalRecord(
       "nutrition_logs",
       ownerId,
@@ -371,13 +555,18 @@ export async function syncAllLocalDataToCloud(
         buildCloudDocId(ownerId, log.id),
         data,
       );
+      syncedNutritionRevisionByKey.set(revKey, log.updatedAt);
       uploadedExtras += 1;
     } catch {
       totalFailed += 1;
     }
   }
 
+  // Backfill solo para registros de coaching aún marcados como pending (los nuevos ya usan syncOutbox).
   for (const client of coachClients) {
+    if (client.syncStatus === "synced") {
+      continue;
+    }
     const data = serializeLocalRecord(
       "coach_clients",
       ownerId,
@@ -393,9 +582,7 @@ export async function syncAllLocalDataToCloud(
         data,
       );
       uploadedExtras += 1;
-      if (client.syncStatus !== "synced") {
-        await db.coachClients.put({ ...client, syncStatus: "synced" });
-      }
+      await db.coachClients.put({ ...client, syncStatus: "synced" });
     } catch {
       totalFailed += 1;
     }

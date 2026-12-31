@@ -157,6 +157,7 @@ export function CoachingDashboard() {
         goal: athleteGoal.trim() === "" ? null : athleteGoal,
         notes: athleteNotes.trim() === "" ? null : athleteNotes,
       });
+      notifyOutboxChanged();
       setSelectedClientId(created.id);
       setAthleteName("");
       setAthleteGoal("");
@@ -174,6 +175,7 @@ export function CoachingDashboard() {
 
   const handleDeleteAthlete = async (clientId: string) => {
     await deleteCoachClientOffline(localDb, clientId);
+    notifyOutboxChanged();
     if (selectedClientId === clientId) {
       setSelectedClientId(null);
     }
@@ -246,6 +248,7 @@ export function CoachingDashboard() {
         note: ciNote.trim() === "" ? null : ciNote,
       });
       if (updated) {
+        notifyOutboxChanged();
         setCiSleep("");
         setCiEnergy("");
         setCiSoreness("");
@@ -279,6 +282,7 @@ export function CoachingDashboard() {
         feedbackText,
       );
       if (updated) {
+        notifyOutboxChanged();
         setFeedbackText("");
         setFeedbackStatus("Nota de feedback guardada.");
         await reload();

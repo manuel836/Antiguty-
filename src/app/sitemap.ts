@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { DEFAULT_APP_URL } from "@/shared/config/brand";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://ironledger.example";
-  const lastModified = new Date("2026-12-22T00:00:00Z");
+  const baseUrl = DEFAULT_APP_URL;
+  const lastModified = new Date("2026-12-31T00:00:00Z");
 
   return [
     {

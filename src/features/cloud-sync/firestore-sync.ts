@@ -32,6 +32,7 @@ const OUTBOX_TO_COLLECTION: Record<OutboxEntity, CloudCollectionName> = {
   workout_sets: "workout_sets",
   training_limitations: "training_limitations",
   body_metrics: "body_metrics",
+  coach_clients: "coach_clients",
 };
 
 const COACH_JSON_MAX_LEN = 30000;
@@ -283,7 +284,14 @@ export function serializeLocalRecord(
       };
     }
     case "training_limitations": {
-      const status = asString(record.status, "active", 24);
+      const rawStatus = asString(record.status, "active", 24);
+      const status =
+        rawStatus === "active" ||
+        rawStatus === "recovering" ||
+        rawStatus === "monitoring" ||
+        rawStatus === "resolved"
+          ? rawStatus
+          : "active";
       const rawResolvedAt = asNullableIsoTimestamp(record.resolvedAt);
       const resolvedAt =
         status === "resolved"

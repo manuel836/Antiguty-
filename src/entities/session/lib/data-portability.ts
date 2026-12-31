@@ -11,6 +11,7 @@ import type {
   LocalProgramRecord,
   LocalWorkoutTemplateRecord,
 } from "@/entities/program/lib/program-hierarchy";
+import { z } from "zod";
 import { lbToKg, type WeightUnit } from "@/shared/lib/units";
 
 export type CsvSourceFormat = "strong" | "hevy" | "generic";
@@ -553,6 +554,125 @@ export function serializeFullBackupJson(payload: FullBackupPayload): string {
     null,
     2,
   );
+}
+
+const BackupRecordWithIdSchema = z
+  .object({
+    id: z.string().min(1).max(128),
+  })
+  .passthrough();
+
+const FullBackupSchema = z.object({
+  schemaVersion: z.number().int().min(1).max(2),
+  app: z.string().optional(),
+  exportedAt: z.string().optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
+  customExercises: z.array(BackupRecordWithIdSchema).default([]),
+  programs: z.array(BackupRecordWithIdSchema).default([]),
+  templates: z.array(BackupRecordWithIdSchema).default([]),
+  sessions: z.array(BackupRecordWithIdSchema).default([]),
+  sets: z.array(BackupRecordWithIdSchema).default([]),
+  limitations: z.array(BackupRecordWithIdSchema).default([]),
+  bodyMetrics: z.array(BackupRecordWithIdSchema).default([]),
+  nutritionLogs: z.array(BackupRecordWithIdSchema).default([]),
+  coachClients: z.array(BackupRecordWithIdSchema).default([]),
+});
+
+export interface FullBackupRestorePlan {
+  valid: boolean;
+  error: string | null;
+  exportedAt: string | null;
+  preferences: Record<string, unknown> | null;
+  customExercises: LocalExerciseRecord[];
+  programs: LocalProgramRecord[];
+  templates: LocalWorkoutTemplateRecord[];
+  sessions: LocalWorkoutSessionRecord[];
+  sets: LocalWorkoutSetRecord[];
+  limitations: LocalLimitationRecord[];
+  bodyMetrics: LocalBodyMetricRecord[];
+  nutritionLogs: LocalNutritionLogRecord[];
+  coachClients: LocalCoachClientRecord[];
+  totalRecords: number;
+}
+
+/**
+ * Valida y analiza un archivo de respaldo JSON exportado por IronLedger.
+ */
+export function parseFullBackupJson(rawJson: string): FullBackupRestorePlan {
+  const empty: FullBackupRestorePlan = {
+    valid: false,
+    error: null,
+    exportedAt: null,
+    preferences: null,
+    customExercises: [],
+    programs: [],
+    templates: [],
+    sessions: [],
+    sets: [],
+    limitations: [],
+    bodyMetrics: [],
+    nutritionLogs: [],
+    coachClients: [],
+    totalRecords: 0,
+  };
+
+  if (!rawJson.trim()) {
+    return { ...empty, error: "El archivo JSON está vacío." };
+  }
+
+  let parsedRaw: unknown;
+  try {
+    parsedRaw = JSON.parse(rawJson.replace(/^\uFEFF/, ""));
+  } catch {
+    return { ...empty, error: "El archivo no contiene JSON válido." };
+  }
+
+  const parsed = FullBackupSchema.safeParse(parsedRaw);
+  if (!parsed.success) {
+    return {
+      ...empty,
+      error: "El archivo no corresponde al formato de respaldo de IronLedger (schemaVersion 1).",
+    };
+  }
+
+  const data = parsed.data;
+  const customExercises = data.customExercises as unknown as LocalExerciseRecord[];
+  const programs = data.programs as unknown as LocalProgramRecord[];
+  const templates = data.templates as unknown as LocalWorkoutTemplateRecord[];
+  const sessions = data.sessions as unknown as LocalWorkoutSessionRecord[];
+  const sets = data.sets as unknown as LocalWorkoutSetRecord[];
+  const limitations = data.limitations as unknown as LocalLimitationRecord[];
+  const bodyMetrics = data.bodyMetrics as unknown as LocalBodyMetricRecord[];
+  const nutritionLogs = data.nutritionLogs as unknown as LocalNutritionLogRecord[];
+  const coachClients = data.coachClients as unknown as LocalCoachClientRecord[];
+
+  const totalRecords =
+    customExercises.length +
+    programs.length +
+    templates.length +
+    sessions.length +
+    sets.length +
+    limitations.length +
+    bodyMetrics.length +
+    nutritionLogs.length +
+    coachClients.length;
+
+  return {
+    valid: true,
+    error: null,
+    exportedAt: data.exportedAt ?? null,
+    preferences: data.preferences ?? null,
+    customExercises,
+    programs,
+    templates,
+    sessions,
+    sets,
+    limitations,
+    bodyMetrics,
+    nutritionLogs,
+    coachClients,
+    totalRecords,
+  };
 }
 
 export function serializeWorkoutSetsCsv(

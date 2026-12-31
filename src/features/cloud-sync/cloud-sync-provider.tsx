@@ -10,8 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
+import { computeOutboxBackoffMs } from "@/entities/session/lib/outbox-sync";
 import {
   clearPrivateLocalData,
+  hasPendingLocalSyncWork,
   readLastCloudUid,
   subscribeUserCloudCollections,
   syncAllLocalDataToCloud,
@@ -23,6 +25,9 @@ import {
   signInWithGooglePopup,
   signOutFirebase,
 } from "@/shared/firebase/client";
+
+const OUTBOX_EVENT = "ironledger:outbox-changed";
+const AUTO_SYNC_DEBOUNCE_MS = 2000;
 
 const POPUP_FALLBACK_CODES = new Set([
   "auth/popup-blocked",
@@ -59,32 +64,79 @@ export function CloudSyncProvider({
   const [syncError, setSyncError] = useState<string | null>(null);
   const [needsExternalBrowser, setNeedsExternalBrowser] = useState(false);
   const syncLockRef = useRef(false);
+  const failureCountRef = useRef(0);
+  const scheduledTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const runSyncRef = useRef<
+    (uid: string, options?: { force?: boolean }) => Promise<void>
+  >(async () => {});
+
+  const clearScheduledSync = useCallback(() => {
+    if (scheduledTimerRef.current !== null) {
+      clearTimeout(scheduledTimerRef.current);
+      scheduledTimerRef.current = null;
+    }
+  }, []);
 
   const runSync = useCallback(
-    async (uid: string) => {
+    async (uid: string, options: { force?: boolean } = {}) => {
       if (syncLockRef.current || (typeof navigator !== "undefined" && !navigator.onLine)) {
         return;
+      }
+      if (!options.force) {
+        const hasWork = await hasPendingLocalSyncWork(localDb, uid);
+        if (!hasWork) {
+          return;
+        }
       }
       syncLockRef.current = true;
       setSyncing(true);
       setSyncError(null);
       try {
-        await syncAllLocalDataToCloud(localDb, uid);
-        setLastSyncedAt(new Date().toISOString());
+        const result = await syncAllLocalDataToCloud(localDb, uid);
+        if (result.failedCount > 0) {
+          failureCountRef.current += 1;
+          setSyncError(
+            `${result.failedCount} cambio(s) pendientes de reintento automático.`,
+          );
+          clearScheduledSync();
+          const backoffMs = computeOutboxBackoffMs(failureCountRef.current);
+          scheduledTimerRef.current = setTimeout(() => {
+            scheduledTimerRef.current = null;
+            if (typeof navigator !== "undefined" && navigator.onLine) {
+              void runSyncRef.current(uid);
+            }
+          }, backoffMs);
+        } else {
+          failureCountRef.current = 0;
+          setLastSyncedAt(new Date().toISOString());
+        }
         onOutboxChanged?.();
       } catch (err) {
+        failureCountRef.current += 1;
         setSyncError(
           err instanceof Error
             ? err.message
             : "No se pudo completar la sincronización.",
         );
+        clearScheduledSync();
+        const backoffMs = computeOutboxBackoffMs(failureCountRef.current);
+        scheduledTimerRef.current = setTimeout(() => {
+          scheduledTimerRef.current = null;
+          if (typeof navigator !== "undefined" && navigator.onLine) {
+            void runSyncRef.current(uid);
+          }
+        }, backoffMs);
       } finally {
         syncLockRef.current = false;
         setSyncing(false);
       }
     },
-    [onOutboxChanged],
+    [clearScheduledSync, onOutboxChanged],
   );
+
+  useEffect(() => {
+    runSyncRef.current = runSync;
+  }, [runSync]);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +147,8 @@ export function CloudSyncProvider({
       const myGeneration = generation;
       unsubCollections?.();
       unsubCollections = null;
+      clearScheduledSync();
+      failureCountRef.current = 0;
       setUser(nextUser);
       setAuthReady(true);
       if (!nextUser) {
@@ -127,17 +181,55 @@ export function CloudSyncProvider({
             );
           },
         );
-        await runSync(nextUser.uid);
+        await runSync(nextUser.uid, { force: true });
       };
       void activateForUser();
     });
 
     return () => {
       cancelled = true;
+      clearScheduledSync();
       unsubCollections?.();
       unsubAuth();
     };
-  }, [onOutboxChanged, runSync]);
+  }, [clearScheduledSync, onOutboxChanged, runSync]);
+
+  // Auto-sync al recuperar conexión o tras nuevas mutaciones locales (con debounce)
+  useEffect(() => {
+    if (!user || typeof window === "undefined") {
+      return;
+    }
+    const uid = user.uid;
+
+    const handleOnline = () => {
+      clearScheduledSync();
+      failureCountRef.current = 0;
+      void runSync(uid);
+    };
+
+    const handleOutboxChanged = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return;
+      }
+      if (syncLockRef.current) {
+        return;
+      }
+      clearScheduledSync();
+      scheduledTimerRef.current = setTimeout(() => {
+        scheduledTimerRef.current = null;
+        void runSync(uid);
+      }, AUTO_SYNC_DEBOUNCE_MS);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener(OUTBOX_EVENT, handleOutboxChanged);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener(OUTBOX_EVENT, handleOutboxChanged);
+      clearScheduledSync();
+    };
+  }, [clearScheduledSync, runSync, user]);
 
   const signInAndSync = useCallback(async () => {
     setSyncError(null);
@@ -168,17 +260,21 @@ export function CloudSyncProvider({
       await signInAndSync();
       return;
     }
-    await runSync(user.uid);
-  }, [runSync, signInAndSync, user]);
+    clearScheduledSync();
+    failureCountRef.current = 0;
+    await runSync(user.uid, { force: true });
+  }, [clearScheduledSync, runSync, signInAndSync, user]);
 
   const signOutAccount = useCallback(async () => {
     setSyncError(null);
+    clearScheduledSync();
+    failureCountRef.current = 0;
     await signOutFirebase();
     await clearPrivateLocalData(localDb);
     writeLastCloudUid(null);
     onOutboxChanged?.();
     setLastSyncedAt(null);
-  }, [onOutboxChanged]);
+  }, [clearScheduledSync, onOutboxChanged]);
 
   return (
     <CloudSyncContext.Provider

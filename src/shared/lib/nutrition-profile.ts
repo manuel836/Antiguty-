@@ -92,6 +92,7 @@ export function subscribeNutritionProfile(listener: () => void): () => void {
   }
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY) {
+      cachedRaw = undefined;
       listener();
     }
   };

@@ -63,6 +63,7 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(25);
 
   useEffect(() => {
     let active = true;
@@ -150,8 +151,9 @@ export default function HistoryPage() {
           </div>
         </div>
       ) : (
+        <div className="space-y-4">
         <ul className="space-y-3">
-          {entries.map(({ session, sets }, entryIdx) => {
+          {entries.slice(0, visibleCount).map(({ session, sets }, entryIdx) => {
             const summary = summarizeSessionSets(sets);
             const isExpanded = expandedSessionId === session.id;
             const dateLabel = new Date(session.startedAt).toLocaleString("es-MX", {
@@ -357,6 +359,17 @@ export default function HistoryPage() {
             );
           })}
         </ul>
+        {entries.length > visibleCount ? (
+          <div className="flex justify-center">
+            <Button
+              variant="secondary"
+              onClick={() => setVisibleCount((prev) => prev + 25)}
+            >
+              Mostrar más sesiones ({entries.length - visibleCount} restantes)
+            </Button>
+          </div>
+        ) : null}
+        </div>
       )}
 
       <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">

@@ -1,5 +1,8 @@
 export const APP_NAME = "IronLedger";
 
+export const DEFAULT_APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL ?? "https://ironledger-app.cloud.run";
+
 export const APP_TAGLINE =
   "Registro de fuerza offline-first, sobrecarga progresiva medible y analítica muscular.";
 
@@ -7,6 +10,7 @@ export const HEALTH_DISCLAIMER =
   "Aviso informativo: IronLedger es una herramienta de registro y seguimiento de entrenamiento. Los cálculos de e1RM, sugerencias de carga y etiquetas de limitaciones no constituyen consejo, diagnóstico ni tratamiento médico.";
 
 export const THEME_CANVAS_RGB = "rgb(17, 19, 23)";
+export const THEME_CANVAS_LIGHT_RGB = "rgb(250, 249, 245)";
 
 /**
  * Equivalentes RGB exactos de replica/design/tokens.json (tema oscuro + shared)

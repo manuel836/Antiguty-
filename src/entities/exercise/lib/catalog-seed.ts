@@ -124,6 +124,17 @@ export async function createCustomExerciseOffline(
     instructions: [],
   };
 
-  await db.exercises.put(record);
+  const mutationId = crypto.randomUUID();
+  await db.transaction("rw", db.exercises, db.syncOutbox, async () => {
+    await db.exercises.put(record);
+    await db.syncOutbox.put({
+      id: mutationId,
+      entity: "exercises",
+      operation: "upsert",
+      payload: { ...record, updatedAt: new Date().toISOString() },
+      createdAt: Date.now(),
+      retryCount: 0,
+    });
+  });
   return record;
 }

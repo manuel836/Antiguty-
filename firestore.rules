@@ -259,7 +259,7 @@ service cloud.firestore {
         && isNonEmptyStringBounded(d.title, 200)
         && isNullableStringBounded(d.notes, 1200)
         && d.severity in ['avoid', 'caution']
-        && d.status in ['active', 'monitoring', 'resolved']
+        && d.status in ['active', 'recovering', 'monitoring', 'resolved']
         && d.targetType in ['joint', 'movement_pattern', 'muscle', 'exercise']
         && isStringBounded(d.targetValue, 160)
         && isNullableIsoTimestamp(d.resolvedAt)

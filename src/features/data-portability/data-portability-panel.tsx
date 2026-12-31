@@ -1,20 +1,27 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, FileSpreadsheet, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react";
 import { ensureCatalogSeeded } from "@/entities/exercise/lib/catalog-seed";
 import {
   buildCsvImportPlan,
   detectCsvSourceFormat,
   parseCsvRows,
+  parseFullBackupJson,
   type CsvImportPlan,
+  type FullBackupRestorePlan,
 } from "@/entities/session/lib/data-portability";
 import {
   commitCsvImportOffline,
   exportAllUserDataOffline,
   localDb,
+  restoreFullBackupOffline,
 } from "@/shared/db/local-db";
-import { useLocalPreferences } from "@/shared/lib/preferences";
+import {
+  saveLocalPreferences,
+  useLocalPreferences,
+  type LocalUserPreferences,
+} from "@/shared/lib/preferences";
 import type { WeightUnit } from "@/shared/lib/units";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
@@ -41,7 +48,12 @@ export function DataPortabilityPanel() {
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [backupPlan, setBackupPlan] = useState<FullBackupRestorePlan | null>(null);
+  const [backupFileName, setBackupFileName] = useState<string | null>(null);
+  const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
   const importingRef = useRef(false);
+  const restoringRef = useRef(false);
 
   const buildPreview = async (csvContent: string, unit: WeightUnit) => {
     setErrorMsg(null);
@@ -137,6 +149,56 @@ export function DataPortabilityPanel() {
     setExportStatus(
       `CSV histórico descargado en kg (${exported.counts.sets} series).`,
     );
+  };
+
+  const handleBackupFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setRestoreError(null);
+    setRestoreStatus(null);
+    setBackupFileName(file.name);
+    const text = await file.text();
+    const plan = parseFullBackupJson(text);
+    if (!plan.valid) {
+      setBackupPlan(null);
+      setRestoreError(plan.error ?? "Respaldo JSON inválido.");
+      return;
+    }
+    setBackupPlan(plan);
+  };
+
+  const handleConfirmJsonRestore = async () => {
+    if (restoringRef.current || !backupPlan || !backupPlan.valid) {
+      return;
+    }
+    restoringRef.current = true;
+    setRestoreError(null);
+    try {
+      const res = await restoreFullBackupOffline(localDb, backupPlan);
+      if (backupPlan.preferences) {
+        saveLocalPreferences(
+          backupPlan.preferences as Partial<LocalUserPreferences>,
+        );
+      }
+      notifyOutboxChanged();
+      setRestoreStatus(
+        `Respaldo restaurado: ${res.restoredCount} registros (${res.sessions} sesiones, ${res.sets} series, ${res.programs} programas).`,
+      );
+      setBackupPlan(null);
+      setBackupFileName(null);
+    } catch (err) {
+      setRestoreError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo restaurar el respaldo JSON.",
+      );
+    } finally {
+      restoringRef.current = false;
+    }
   };
 
   return (
@@ -352,6 +414,70 @@ export function DataPortabilityPanel() {
           <p role="status" className="text-xs text-positive">
             {exportStatus}
           </p>
+        ) : null}
+      </div>
+
+      <div className="space-y-3 rounded-xl bg-subtle/75 p-4">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">
+            Restaurar respaldo JSON de IronLedger
+          </h3>
+          <p className="text-xs text-muted">
+            Importa un archivo <code>ironledger-backup-*.json</code> fusionando tus datos
+            por identificador único sin duplicar sesiones.
+          </p>
+        </div>
+
+        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface px-4 py-2.5 text-sm font-medium text-foreground hover:bg-subtle">
+          <RotateCcw aria-hidden="true" className="h-4 w-4 text-accent" />
+          <span>
+            {backupFileName
+              ? `Respaldo seleccionado: ${backupFileName}`
+              : "Seleccionar respaldo .json"}
+          </span>
+          <input
+            type="file"
+            accept=".json,application/json"
+            data-testid="json-backup-input"
+            onChange={(e) => void handleBackupFileChange(e)}
+            className="sr-only"
+          />
+        </label>
+
+        {restoreError ? (
+          <p role="alert" className="text-xs font-medium text-danger">
+            {restoreError}
+          </p>
+        ) : null}
+
+        {restoreStatus ? (
+          <p role="status" className="text-xs text-positive">
+            {restoreStatus}
+          </p>
+        ) : null}
+
+        {backupPlan && backupPlan.valid ? (
+          <div className="space-y-3 rounded-xl border border-border bg-surface p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-foreground-secondary">
+                Listo para restaurar{" "}
+                <strong className="font-mono tabular-nums text-foreground">
+                  {backupPlan.totalRecords}
+                </strong>{" "}
+                registros ({backupPlan.sessions.length} sesiones,{" "}
+                {backupPlan.sets.length} series, {backupPlan.programs.length} programas).
+              </p>
+              <Button
+                variant="primary"
+                data-testid="confirm-json-restore-btn"
+                disabled={backupPlan.totalRecords === 0}
+                onClick={() => void handleConfirmJsonRestore()}
+              >
+                <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                Restaurar respaldo
+              </Button>
+            </div>
+          </div>
         ) : null}
       </div>
     </section>
