@@ -14,6 +14,8 @@ export interface ExerciseSummary {
   id: string;
   slug: string;
   name: string;
+  nameEn?: string;
+  aliases?: string[];
   category: ExerciseCategory;
   equipment: string;
   mechanic: ExerciseMechanic | null;
@@ -26,6 +28,12 @@ export interface ExerciseSummary {
   jointsInvolved: string[];
   movementPattern: string | null;
   anatomicalCoverageComplete: boolean;
+  description?: string;
+  tips?: string[];
+  imageStart?: string | null;
+  imagePeak?: string | null;
+  safetyTags?: string[];
+  catalogSource?: string;
 }
 
 /**

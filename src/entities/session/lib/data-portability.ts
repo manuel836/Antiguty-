@@ -309,6 +309,22 @@ export function buildCsvImportPlan(
   for (const item of options.catalog) {
     catalogByExactName.set(item.name.trim().toLowerCase(), item);
     catalogBySlug.set(item.slug.trim().toLowerCase(), item);
+    if (item.nameEn) {
+      const enKey = item.nameEn.trim().toLowerCase();
+      if (!catalogByExactName.has(enKey)) {
+        catalogByExactName.set(enKey, item);
+      }
+      const enSlug = slugifyName(item.nameEn);
+      if (enSlug && !catalogBySlug.has(enSlug)) {
+        catalogBySlug.set(enSlug, item);
+      }
+    }
+    for (const alias of item.aliases ?? []) {
+      const aliasKey = alias.trim().toLowerCase();
+      if (aliasKey && !catalogByExactName.has(aliasKey)) {
+        catalogByExactName.set(aliasKey, item);
+      }
+    }
   }
 
   const matchedIds = new Set<string>();

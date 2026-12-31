@@ -35,6 +35,8 @@ import {
 import {
   createCustomExerciseOffline,
   ensureCatalogSeeded,
+  formatEquipmentEsMx,
+  formatMuscleEsMx,
   searchExercisesOffline,
 } from "@/entities/exercise/lib/catalog-seed";
 import { evaluateExerciseLimitation } from "@/entities/limitation/lib/smart-swap";
@@ -66,6 +68,8 @@ import {
   parseSetDraftToKg,
   type SetDraftInput,
 } from "@/entities/session/lib/set-autofill";
+import { ExerciseDetailDialog } from "@/features/exercise-catalog/exercise-detail-dialog";
+import { ExerciseImage } from "@/features/exercise-catalog/exercise-image";
 import { SmartSwapDialog } from "@/features/injury-swap/smart-swap-dialog";
 import { LoggedSetRow } from "@/features/workout-logger/logged-set-row";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
@@ -231,6 +235,8 @@ export function WorkoutLogger() {
   const [fullCatalog, setFullCatalog] = useState<LocalExerciseRecord[]>([]);
   const [activeLimitations, setActiveLimitations] = useState<LocalLimitationRecord[]>([]);
   const [swapSourceExercise, setSwapSourceExercise] =
+    useState<LocalExerciseRecord | null>(null);
+  const [detailExercise, setDetailExercise] =
     useState<LocalExerciseRecord | null>(null);
   const [savedTemplates, setSavedTemplates] = useState<LocalWorkoutTemplateRecord[]>([]);
   const inFlightExercisesRef = useRef<Set<string>>(new Set());
@@ -1240,18 +1246,35 @@ export function WorkoutLogger() {
                     className="rounded-2xl border border-border bg-surface p-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h2 className="wrap-break-word text-base font-semibold text-foreground">
-                          {exercise.exerciseName}
-                        </h2>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                          <span className="capitalize">{exercise.equipment}</span>
-                          {exercise.isUnilateral ? (
-                            <StatusBadge tone="accent" label="Unilateral L/R" />
-                          ) : null}
-                          <span>
-                            · Descanso {exercise.restSeconds ?? prefs.defaultRestSeconds}s
-                          </span>
+                      <div className="flex min-w-0 items-start gap-3">
+                        {catalogRecord ? (
+                          <button
+                            type="button"
+                            data-testid={`exercise-detail-btn-${exercise.slug}`}
+                            aria-label={`Ver técnica e ilustración de ${catalogRecord.name}`}
+                            onClick={() => setDetailExercise(catalogRecord)}
+                            className="shrink-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <ExerciseImage
+                              src={catalogRecord.imageStart}
+                              alt={`Ilustración de ${catalogRecord.name}`}
+                              size="sm"
+                            />
+                          </button>
+                        ) : null}
+                        <div className="min-w-0">
+                          <h2 className="wrap-break-word text-base font-semibold text-foreground">
+                            {catalogRecord?.name ?? exercise.exerciseName}
+                          </h2>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                            <span>{formatEquipmentEsMx(exercise.equipment)}</span>
+                            {exercise.isUnilateral ? (
+                              <StatusBadge tone="accent" label="Unilateral L/R" />
+                            ) : null}
+                            <span>
+                              · Descanso {exercise.restSeconds ?? prefs.defaultRestSeconds}s
+                            </span>
+                          </div>
                         </div>
                       </div>
 
@@ -1424,7 +1447,13 @@ export function WorkoutLogger() {
                     {logged.length > 0 ? (
                       <ul
                         className="mt-3 divide-y divide-border/70 overflow-hidden rounded-xl bg-subtle/45"
-                        aria-label={`Series registradas de ${exercise.exerciseName}`}
+                        aria-label={
+                          catalogRecord?.nameEn &&
+                          catalogRecord.nameEn.toLowerCase() !==
+                            exercise.exerciseName.toLowerCase()
+                            ? `Series registradas de ${catalogRecord.nameEn} (${exercise.exerciseName})`
+                            : `Series registradas de ${exercise.exerciseName}`
+                        }
                       >
                         {logged.map((item) => (
                           <LoggedSetRow
@@ -1642,22 +1671,35 @@ export function WorkoutLogger() {
             </label>
 
             <ul className="flex-1 divide-y divide-border/70 overflow-y-auto rounded-xl bg-subtle/40 pr-1">
-              {catalogResults.map((ex) => {
+              {catalogResults.slice(0, 80).map((ex) => {
                 const coverage = getAnatomicalCoverage(ex);
                 return (
                   <li key={ex.id}>
                     <button
                       type="button"
                       onClick={() => void handleAddExercise(ex)}
-                      className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                      className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {ex.name}
-                        </p>
-                        <p className="truncate text-xs capitalize text-muted">
-                          {ex.equipment} · {ex.primaryMuscles.join(", ") || "sin músculo"}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ExerciseImage
+                          src={ex.imageStart}
+                          alt={`Ilustración de ${ex.name}`}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {ex.name}
+                          </p>
+                          {ex.nameEn &&
+                          ex.nameEn.toLowerCase() !== ex.name.toLowerCase() ? (
+                            <p className="truncate text-xs text-muted">{ex.nameEn}</p>
+                          ) : null}
+                          <p className="truncate text-xs text-foreground-secondary">
+                            {formatEquipmentEsMx(ex.equipment)} ·{" "}
+                            {ex.primaryMuscles.map(formatMuscleEsMx).join(", ") ||
+                              "sin músculo"}
+                          </p>
+                        </div>
                       </div>
                       {coverage === "coverage_unknown" ? (
                         <StatusBadge tone="neutral" label="Sin datos anatómicos" />
@@ -1700,6 +1742,13 @@ export function WorkoutLogger() {
             void handleApplySmartSwap(replacement)
           }
           onClose={() => setSwapSourceExercise(null)}
+        />
+      ) : null}
+
+      {detailExercise ? (
+        <ExerciseDetailDialog
+          exercise={detailExercise}
+          onClose={() => setDetailExercise(null)}
         />
       ) : null}
 

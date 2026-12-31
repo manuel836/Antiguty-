@@ -245,8 +245,20 @@ export default function SettingsPage() {
 
       <DataPortabilityPanel />
 
-      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
-        {HEALTH_DISCLAIMER}
+      <footer className="space-y-1.5 border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
+        <p>{HEALTH_DISCLAIMER}</p>
+        <p className="text-muted">
+          Exercise data by{" "}
+          <a
+            href="https://repdb.co"
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            RepDB (repdb.co)
+          </a>
+          .
+        </p>
       </footer>
     </div>
   );

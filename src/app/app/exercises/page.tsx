@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search } from "lucide-react";
 import { getAnatomicalCoverage, type ExerciseCategory } from "@/entities/exercise";
 import {
   createCustomExerciseOffline,
   ensureCatalogSeeded,
+  formatCategoryEsMx,
+  formatEquipmentEsMx,
+  formatMuscleEsMx,
   searchExercisesOffline,
 } from "@/entities/exercise/lib/catalog-seed";
+import { ExerciseDetailDialog } from "@/features/exercise-catalog/exercise-detail-dialog";
+import { ExerciseImage } from "@/features/exercise-catalog/exercise-image";
 import { HEALTH_DISCLAIMER } from "@/shared/config/brand";
 import { localDb, type LocalExerciseRecord } from "@/shared/db/local-db";
 import { Button } from "@/shared/ui/button";
@@ -21,14 +26,36 @@ const CATEGORIES: Array<{ value: string; label: string }> = [
   { value: "plyometrics", label: "Pliometría" },
   { value: "cardio", label: "Cardio" },
   { value: "stretching", label: "Movilidad" },
-  { value: "strongman", label: "Strongman" },
+];
+
+const MUSCLE_FILTERS: Array<{ value: string; label: string }> = [
+  { value: "all", label: "Todos los músculos" },
+  { value: "chest", label: "Pecho" },
+  { value: "lats", label: "Espalda (dorsales)" },
+  { value: "middle_back", label: "Espalda media" },
+  { value: "shoulders", label: "Hombros" },
+  { value: "biceps", label: "Bíceps" },
+  { value: "triceps", label: "Tríceps" },
+  { value: "forearms", label: "Antebrazos" },
+  { value: "quadriceps", label: "Cuádriceps" },
+  { value: "hamstrings", label: "Femoral" },
+  { value: "glutes", label: "Glúteos" },
+  { value: "calves", label: "Pantorrillas" },
+  { value: "abdominals", label: "Abdomen / Core" },
+  { value: "lower_back", label: "Lumbar" },
+  { value: "traps", label: "Trapecio" },
+  { value: "adductors", label: "Aductores" },
+  { value: "abductors", label: "Abductores" },
 ];
 
 export default function ExercisesCatalogPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [muscle, setMuscle] = useState("all");
   const [items, setItems] = useState<LocalExerciseRecord[]>([]);
+  const [selectedExercise, setSelectedExercise] =
+    useState<LocalExerciseRecord | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
   const [equipment, setEquipment] = useState("barbell");
@@ -36,13 +63,14 @@ export default function ExercisesCatalogPage() {
   const [joints, setJoints] = useState("");
   const [isUnilateral, setIsUnilateral] = useState(false);
 
-  const [visibleLimit, setVisibleLimit] = useState(60);
+  const [visibleLimit, setVisibleLimit] = useState(48);
 
-  const refresh = async (q: string, cat: string) => {
+  const refresh = async (q: string, cat: string, mus: string) => {
     await ensureCatalogSeeded(localDb);
     const results = await searchExercisesOffline(localDb, {
       query: q,
       category: cat,
+      muscle: mus,
     });
     setItems(results);
     setLoading(false);
@@ -57,10 +85,11 @@ export default function ExercisesCatalogPage() {
         const results = await searchExercisesOffline(localDb, {
           query,
           category,
+          muscle,
         });
         if (active) {
           setItems(results);
-          setVisibleLimit(60);
+          setVisibleLimit(48);
           setLoading(false);
         }
       };
@@ -70,7 +99,7 @@ export default function ExercisesCatalogPage() {
       active = false;
       clearTimeout(timerId);
     };
-  }, [query, category]);
+  }, [query, category, muscle]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,7 +123,7 @@ export default function ExercisesCatalogPage() {
     setJoints("");
     setIsUnilateral(false);
     setShowCreate(false);
-    await refresh(query, category);
+    await refresh(query, category, muscle);
   };
 
   return (
@@ -105,8 +134,8 @@ export default function ExercisesCatalogPage() {
             Catálogo de ejercicios
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-foreground-secondary">
-            Base de dominio público disponible sin señal, con metadatos anatómicos para
-            reemplazos seguros ante molestias.
+            708 ejercicios con ilustraciones paso a paso, descripción técnica y
+            modismos de gimnasio en México, listos sin señal.
           </p>
         </div>
         <Button
@@ -193,40 +222,65 @@ export default function ExercisesCatalogPage() {
       ) : null}
 
       <div className="flex flex-col gap-3">
-        <label className="relative block">
-          <span className="sr-only">Buscar en catálogo de ejercicios</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-3.5 left-3 h-4 w-4 text-muted"
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, músculo o equipo..."
-            className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
-          />
-        </label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
+          <label className="relative block">
+            <span className="sr-only">Buscar en catálogo de ejercicios</span>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-3.5 left-3 h-4 w-4 text-muted"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por nombre, modismo MX (cristos, serrucho, lagartijas) o músculo..."
+              className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted"
+            />
+          </label>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoría">
-          {CATEGORIES.map((cat) => (
-            <Button
-              key={cat.value}
-              variant={category === cat.value ? "primary" : "secondary"}
-              aria-pressed={category === cat.value}
-              onClick={() => setCategory(cat.value)}
-              className="px-3 text-xs"
+          <label className="block">
+            <span className="sr-only">Filtrar por grupo muscular</span>
+            <select
+              aria-label="Filtrar por grupo muscular"
+              value={muscle}
+              onChange={(e) => setMuscle(e.target.value)}
+              className="min-h-11 w-full rounded-xl border border-border-strong/75 bg-surface px-3 text-sm text-foreground"
             >
-              {cat.label}
-            </Button>
-          ))}
+              {MUSCLE_FILTERS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoría">
+            {CATEGORIES.map((cat) => (
+              <Button
+                key={cat.value}
+                variant={category === cat.value ? "primary" : "secondary"}
+                aria-pressed={category === cat.value}
+                onClick={() => setCategory(cat.value)}
+                className="px-3 text-xs"
+              >
+                {cat.label}
+              </Button>
+            ))}
+          </div>
+          {!loading ? (
+            <p className="font-mono text-xs tabular-nums text-muted">
+              {items.length} {items.length === 1 ? "ejercicio" : "ejercicios"}
+            </p>
+          ) : null}
         </div>
       </div>
 
       {loading ? (
         <div className="space-y-3" aria-busy="true">
-          <div className="h-20 w-full rounded-2xl bg-subtle/60" />
-          <div className="h-20 w-full rounded-2xl bg-subtle/60" />
+          <div className="h-24 w-full rounded-2xl bg-subtle/60" />
+          <div className="h-24 w-full rounded-2xl bg-subtle/60" />
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border-strong/70 bg-surface p-8 text-center">
@@ -243,29 +297,56 @@ export default function ExercisesCatalogPage() {
             {items.slice(0, visibleLimit).map((ex) => {
               const coverage = getAnatomicalCoverage(ex);
               return (
-                <li
-                  key={ex.id}
-                  className="flex flex-col justify-between gap-2 rounded-2xl border border-border bg-surface p-4"
-                >
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground">{ex.name}</h2>
-                    <p className="mt-1 text-xs capitalize text-muted">
-                      {ex.category} · {ex.equipment}
-                    </p>
-                    <p className="mt-1 text-xs text-foreground-secondary">
-                      Primario: {ex.primaryMuscles.join(", ") || "no especificado"}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {ex.isUnilateral ? (
-                      <StatusBadge tone="accent" label="Unilateral" />
-                    ) : null}
-                    {coverage === "coverage_unknown" ? (
-                      <StatusBadge tone="neutral" label="Cobertura desconocida" />
-                    ) : (
-                      <StatusBadge tone="positive" label="Anatomía completa" />
-                    )}
-                  </div>
+                <li key={ex.id}>
+                  <button
+                    type="button"
+                    data-testid={`catalog-item-${ex.slug}`}
+                    onClick={() => setSelectedExercise(ex)}
+                    className="group flex h-full w-full cursor-pointer items-start gap-3.5 rounded-2xl border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <ExerciseImage
+                      src={ex.imageStart}
+                      alt={`Ilustración de ${ex.name}`}
+                      size="md"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="text-sm font-semibold leading-snug text-foreground">
+                            {ex.name}
+                          </h2>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                          />
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {formatCategoryEsMx(ex.category)} ·{" "}
+                          {formatEquipmentEsMx(ex.equipment)}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-foreground-secondary">
+                          {ex.primaryMuscles.length > 0
+                            ? ex.primaryMuscles.map(formatMuscleEsMx).join(", ")
+                            : "Músculo no especificado"}
+                        </p>
+                        {ex.aliases && ex.aliases.length > 0 ? (
+                          <p className="mt-1 truncate text-xs text-muted">
+                            Alias: {ex.aliases.slice(0, 3).join(" · ")}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {ex.isUnilateral ? (
+                          <StatusBadge tone="accent" label="Unilateral" />
+                        ) : null}
+                        {coverage === "coverage_unknown" ? (
+                          <StatusBadge tone="neutral" label="Cobertura desconocida" />
+                        ) : (
+                          <StatusBadge tone="positive" label="Anatomía completa" />
+                        )}
+                      </div>
+                    </div>
+                  </button>
                 </li>
               );
             })}
@@ -274,7 +355,7 @@ export default function ExercisesCatalogPage() {
             <div className="flex justify-center">
               <Button
                 variant="secondary"
-                onClick={() => setVisibleLimit((prev) => prev + 60)}
+                onClick={() => setVisibleLimit((prev) => prev + 48)}
               >
                 Mostrar más ({items.length - visibleLimit} restantes)
               </Button>
@@ -283,8 +364,27 @@ export default function ExercisesCatalogPage() {
         </div>
       )}
 
-      <footer className="border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
-        {HEALTH_DISCLAIMER}
+      {selectedExercise ? (
+        <ExerciseDetailDialog
+          exercise={selectedExercise}
+          onClose={() => setSelectedExercise(null)}
+        />
+      ) : null}
+
+      <footer className="space-y-1.5 border-t border-border/80 pt-5 text-xs leading-relaxed text-foreground-secondary">
+        <p>{HEALTH_DISCLAIMER}</p>
+        <p className="text-muted">
+          Exercise data by{" "}
+          <a
+            href="https://repdb.co"
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            RepDB (repdb.co)
+          </a>
+          .
+        </p>
       </footer>
     </div>
   );
